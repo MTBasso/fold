@@ -27,6 +27,7 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 ## Decisions so far
 
 - [Chartering](map.md) — destination fixed to a first-playable-slice spec (one Sector, one Fold), React+TS+Zustand with increMon's pure-sim split, free web with room for later monetization, offline progress included, no second Sector in this slice.
+- [Save format research](issues/05-save-format-research.md) — reuse increMon's idb-keyval/versioned-envelope mechanism, but unlike increMon persist both the Run-scoped and Fold-persistent halves together (increMon only saves its meta layer) and add a real per-version migration slot from day one.
 
 ## Not yet specified
 
