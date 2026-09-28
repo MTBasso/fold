@@ -1,0 +1,45 @@
+# Map: Fold — first playable slice spec
+
+## Destination
+
+A build-ready spec (design doc, no code) for the first playable slice of Fold: one
+Sector's worth of Generators/Tiers, Upgrades, the first Fold (prestige) with
+Singularity Shards and Meta-Upgrades, and offline progress. Targets React + TS +
+Zustand with a pure-sim/UI split like `~/Code/increMon`. Free web game, no
+monetization in this slice but the spec shouldn't foreclose adding it later.
+
+## Notes
+
+- Domain vocabulary is fixed in [CONTEXT.md](../../CONTEXT.md) — Credits, Generator,
+  Tier, Yield, Tick, Upgrade, Run, Fold, Singularity Shards, Meta-Upgrade, Sector.
+  Don't invent synonyms; use `domain-modeling` if a new term is needed and add it there.
+- Research grounding: [docs/research/idle-game-design-patterns.md](../../docs/research/idle-game-design-patterns.md)
+  (Cookie Clicker cost curve, Trimps/Antimatter Dimensions prestige-of-prestige,
+  Universal Paperclips phase changes, AdVenture Capitalist hand-tuning lesson).
+- `~/Code/increMon/CLAUDE.md` is the architectural reference for the pure-sim rule
+  (`src/sim` has no React/DOM/clock/`Math.random`) and its save-as-`JSON.stringify`
+  approach — consult it, don't re-derive from scratch.
+- Every decision ticket should use `/grilling` + `/domain-modeling` unless the
+  ticket type says otherwise.
+- This map does not cover implementation — resolving every ticket here should leave
+  nothing left to decide before someone writes the actual spec document and code.
+
+## Decisions so far
+
+- [Chartering](map.md) — destination fixed to a first-playable-slice spec (one Sector, one Fold), React+TS+Zustand with increMon's pure-sim split, free web with room for later monetization, offline progress included, no second Sector in this slice.
+
+## Not yet specified
+
+- The final spec document's own structure/assembly — depends on every numeric/
+  structural decision below landing first.
+- Testing strategy for the sim (what Vitest coverage the spec should require) —
+  depends on the data model, which depends on the Tier curve and Fold formula.
+- Exact TypeScript data model / types for Generators, Tiers, Upgrades, Meta-Upgrades —
+  depends on the numeric decisions below.
+
+## Out of scope
+
+- A second Sector introducing a rule-changing mechanic (Antimatter Dimensions/
+  Universal Paperclips style phase change) — ruled out of this slice; the
+  destination is proving the one-Sector loop first. Revisit as a fresh effort once
+  this slice ships.
