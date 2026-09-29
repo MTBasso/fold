@@ -30,6 +30,7 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 - [Save format research](issues/05-save-format-research.md) — reuse increMon's idb-keyval/versioned-envelope mechanism, but unlike increMon persist both the Run-scoped and Fold-persistent halves together (increMon only saves its meta layer) and add a real per-version migration slot from day one.
 - [Tier cost/Yield curve](issues/01-tier-cost-yield-curve.md) — 6 Tiers, base cost 10 × 8^(Tier-1), flat 1.15× per-unit multiplier, 6× Yield per Tier, ~15-20min pacing anchor to first Fold, with Tier 6's cost and the first-Fold threshold flagged for hand-tuning.
 - [Fold formula and K](issues/02-fold-formula-and-k.md) — confirmed `Shards = floor((lifetime Credits / K)^(1/3))` with K=18,500 (500,000 Credits → 3 Shards at first Fold), 1-Shard minimum to Fold, always-visible "Shards if you Fold now" preview.
+- [Tick cadence and offline progress](issues/04-tick-cadence-and-offline-progress.md) — 1 Tick = 1s with UI interpolation, offline progress via closed-form calc (not replayed), capped at 8h, shown as an explicit "while you were away" summary.
 
 ## Not yet specified
 
