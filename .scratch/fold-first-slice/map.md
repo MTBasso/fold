@@ -35,6 +35,7 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 - [UI direction prototype](issues/06-ui-direction-prototype.md) — hybrid of the Bay and Console prototype variants: Console's sidebar Tier list (locked Tiers collapsed), Bay's per-Generator cards for density, Console's dedicated Fold overlay screen. Prototype kept on throwaway branch `prototype/fold-ui-direction`.
 - [Onboarding pacing](issues/07-onboarding-pacing.md) — confirmed ~15-20min target, locked Tier 1 base Yield at 0.5 Credits/Tick (derived via greedy-buyer simulation against the ticket 01 curve), Fold control visible-but-inert from Run start, no guided-tutorial beats needed.
 - [TypeScript data model](issues/08-typescript-data-model.md) — static Tier configs, derived (not stored) unit cost, fixed 6-tuple for owned Generators, `RunSaveState`/`MetaSaveState` shapes, and a generic `UpgradeConfig` type. Surfaced a gap: Run-scoped Upgrade content was never designed, spun off as ticket 10.
+- [Sim testing strategy](issues/09-sim-testing-strategy.md) — required Vitest coverage for the cost/Yield curve, Fold/Shards formula, offline-progress closed-form-vs-replay cross-check, and save round-trip (migration test deferred to when v2 exists); the 15-20min pacing target stays a manual-run, checked-in probe script (not a CI assertion), per increMon's "test the mechanism, not the tuning" rule.
 
 ## Not yet specified
 
