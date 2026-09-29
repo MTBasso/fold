@@ -31,6 +31,7 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 - [Tier cost/Yield curve](issues/01-tier-cost-yield-curve.md) — 6 Tiers, base cost 10 × 8^(Tier-1), flat 1.15× per-unit multiplier, 6× Yield per Tier, ~15-20min pacing anchor to first Fold, with Tier 6's cost and the first-Fold threshold flagged for hand-tuning.
 - [Fold formula and K](issues/02-fold-formula-and-k.md) — confirmed `Shards = floor((lifetime Credits / K)^(1/3))` with K=18,500 (500,000 Credits → 3 Shards at first Fold), 1-Shard minimum to Fold, always-visible "Shards if you Fold now" preview.
 - [Tick cadence and offline progress](issues/04-tick-cadence-and-offline-progress.md) — 1 Tick = 1s with UI interpolation, offline progress via closed-form calc (not replayed), capped at 8h, shown as an explicit "while you were away" summary.
+- [Meta-Upgrade slots](issues/03-meta-upgrade-slots.md) — 3 slotted Meta-Upgrades at launch (+10% Yield / -10% cost / +starting Credits), 1 Shard each, matching the first Fold's 3-Shard payout; slot expansion beyond 3 pushed to fog.
 
 ## Not yet specified
 
@@ -40,6 +41,9 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
   depends on the data model, which depends on the Tier curve and Fold formula.
 - Exact TypeScript data model / types for Generators, Tiers, Upgrades, Meta-Upgrades —
   depends on the numeric decisions below.
+- How the Meta-Upgrade slot count grows across later Folds (beyond this slice's
+  fixed 3) — depends on a further-Fold pacing design that's out of this slice's
+  scope until multiple Folds are being designed.
 
 ## Out of scope
 
