@@ -50,3 +50,16 @@ confirm this alone since neither fixed an absolute Yield value.
 Domain-modeling check: Credits, Tick, Yield, Tier, Fold, Singularity Shards, and Run
 are all used consistently with their existing `CONTEXT.md` definitions — no new
 terms introduced, `CONTEXT.md` left untouched.
+
+## Amendment (post-implementation, after ticket 10 existed)
+
+Tier 1's base Yield retuned from 0.5 to **0.25 Credits/Tick**. The `scripts/
+pacing-probe.ts` script (ticket 09) — built after the Upgrade roster (ticket 10)
+existed, which this ticket's original greedy-buyer simulation did not — showed
+the original 0.5 value reaching 500,000 lifetime Credits in 13m4s, pulled forward
+by the 5 yield Upgrades' strong Yield-per-Credit ratio (an option this ticket's
+simulation never had). Re-running the probe at 0.25 lands the same 500,000-Credit
+target at 15m25s, restoring the 15-20 minute window without touching the Fold
+threshold or K (ticket 02) at all. See spec.md §7/§11 for the full record,
+including a residual felt-experience nuance (Tier 5 isn't owned yet at that
+point) flagged for playtesting rather than treated as a blocker.

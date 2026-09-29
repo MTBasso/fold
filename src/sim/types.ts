@@ -1,0 +1,45 @@
+// Sim types for Fold's first playable slice — see .scratch/fold-first-slice/spec.md §9.
+// This module must stay pure: no React, no DOM, no clock, no Math.random.
+
+export interface TierConfig {
+  baseCost: number;
+  unitYield: number;
+}
+
+export type UpgradeEffect =
+  | { kind: "yieldMultiplier"; tierScope: "all" | number; magnitude: number }
+  | { kind: "costMultiplier"; tierScope: "all" | number; magnitude: number }
+  | { kind: "startingCredits"; magnitude: number }; // flat bonus, no tierScope — applied at Run init
+
+export interface UpgradeConfig {
+  id: string;
+  costCredits: number;
+  effect: UpgradeEffect;
+}
+
+/** Permanent, Fold-persistent — priced in Singularity Shards, not Credits. See spec.md §5. */
+export interface MetaUpgradeConfig {
+  id: string;
+  costShards: number;
+  effect: UpgradeEffect;
+}
+
+export interface RunSaveState {
+  credits: number;
+  lifetimeCreditsThisRun: number; // feeds the Fold formula
+  generatorsOwned: [number, number, number, number, number, number]; // indexed by Tier
+  upgradesOwned: string[]; // Upgrade ids purchased this Run
+  lastTickAtMs: number; // epoch ms, for offline-progress calc on load
+}
+
+export interface MetaSaveState {
+  singularityShards: number;
+  metaUpgradesOwned: string[]; // subset of the 3 ids in data.ts, max length 3
+  foldCount: number;
+}
+
+export interface SaveEnvelope {
+  version: number;
+  run: RunSaveState;
+  meta: MetaSaveState;
+}

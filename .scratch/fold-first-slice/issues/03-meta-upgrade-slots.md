@@ -31,7 +31,10 @@ exactly 3 Singularity Shards:
   1. **+10% Yield**, all Tiers, all Generators.
   2. **-10% cost**, all Tiers (applies to the base cost, not the 1.15× per-unit
      multiplier).
-  3. **+X starting Credits** at the start of every future Run.
+  3. **+20 starting Credits** (2× Tier 1's base cost, per ticket 01) at the
+     start of every future Run. *(Magnitude pinned during spec assembly —
+     the original grilling session locked the effect's existence and cost
+     but left the number open; see spec.md §11.)*
 - **Cost**: 1 Singularity Shard each (3 total to own all three) — matches the first
   Fold's 3-Shard payout exactly: afford your first pick on Fold #1, own all three by
   Fold #3.

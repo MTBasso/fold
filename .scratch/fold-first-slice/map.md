@@ -36,11 +36,10 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 - [Onboarding pacing](issues/07-onboarding-pacing.md) — confirmed ~15-20min target, locked Tier 1 base Yield at 0.5 Credits/Tick (derived via greedy-buyer simulation against the ticket 01 curve), Fold control visible-but-inert from Run start, no guided-tutorial beats needed.
 - [TypeScript data model](issues/08-typescript-data-model.md) — static Tier configs, derived (not stored) unit cost, fixed 6-tuple for owned Generators, `RunSaveState`/`MetaSaveState` shapes, and a generic `UpgradeConfig` type. Surfaced a gap: Run-scoped Upgrade content was never designed, spun off as ticket 10.
 - [Sim testing strategy](issues/09-sim-testing-strategy.md) — required Vitest coverage for the cost/Yield curve, Fold/Shards formula, offline-progress closed-form-vs-replay cross-check, and save round-trip (migration test deferred to when v2 exists); the 15-20min pacing target stays a manual-run, checked-in probe script (not a CI assertion), per increMon's "test the mechanism, not the tuning" rule.
+- [Upgrade roster](issues/10-upgrade-roster.md) — 6 Upgrades, one per Tier, per-Tier ladder gated at ≥1-owned, priced at 2× that Tier's base cost; Tiers 1-5 give +50% Yield to that Tier, Tier 6 gives -20% cost to that Tier as the dedicated brick-wall lever.
 
 ## Not yet specified
 
-- The final spec document's own structure/assembly — depends on the testing
-  strategy and Upgrade roster tickets below landing first.
 - How the Meta-Upgrade slot count grows across later Folds (beyond this slice's
   fixed 3) — depends on a further-Fold pacing design that's out of this slice's
   scope until multiple Folds are being designed.

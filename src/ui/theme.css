@@ -1,0 +1,64 @@
+/* Fold's sci-fi space-colonization skin — carried forward from the accepted
+   prototype (ticket 06, prototype/fold-ui-direction branch), not re-derived. */
+:root {
+  --bg: #070b14;
+  --panel: #0f1730;
+  --panel-alt: #131d3d;
+  --border: #253357;
+  --text: #dbe4f3;
+  --text-dim: #7f8fb8;
+  --cyan: #4dd8c4;
+  --amber: #f2a53c;
+  --magenta: #c77dff;
+  --red: #ff6b6b;
+  --font-display: "Orbitron", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.credit-figure {
+  color: var(--amber);
+  font-weight: 600;
+}
+.rate-figure {
+  color: var(--cyan);
+  font-weight: 600;
+}
+.shard-figure {
+  color: var(--magenta);
+  font-weight: 600;
+}

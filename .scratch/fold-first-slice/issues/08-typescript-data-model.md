@@ -60,6 +60,10 @@ Locked via grilling:
     effect: { kind: "yieldMultiplier" | "costMultiplier"; tierScope: "all" | number; magnitude: number };
   }
   ```
+  *(Amended during scaffolding: `effect` widened to a 3-way discriminated union adding
+  `{ kind: "startingCredits"; magnitude: number }` — ticket 03's third Meta-Upgrade,
+  "+starting Credits", doesn't fit a yield/cost multiplier and has no `tierScope`.
+  See spec.md §9.)*
 
 **Gap surfaced and spun off**: no ticket ever designed *what* Run-scoped Upgrades
 actually exist for this slice (ticket 03 did this for Meta-Upgrades, but nothing
