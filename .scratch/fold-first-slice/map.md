@@ -33,15 +33,12 @@ monetization in this slice but the spec shouldn't foreclose adding it later.
 - [Tick cadence and offline progress](issues/04-tick-cadence-and-offline-progress.md) — 1 Tick = 1s with UI interpolation, offline progress via closed-form calc (not replayed), capped at 8h, shown as an explicit "while you were away" summary.
 - [Meta-Upgrade slots](issues/03-meta-upgrade-slots.md) — 3 slotted Meta-Upgrades at launch (+10% Yield / -10% cost / +starting Credits), 1 Shard each, matching the first Fold's 3-Shard payout; slot expansion beyond 3 pushed to fog.
 - [UI direction prototype](issues/06-ui-direction-prototype.md) — hybrid of the Bay and Console prototype variants: Console's sidebar Tier list (locked Tiers collapsed), Bay's per-Generator cards for density, Console's dedicated Fold overlay screen. Prototype kept on throwaway branch `prototype/fold-ui-direction`.
+- [Onboarding pacing](issues/07-onboarding-pacing.md) — confirmed ~15-20min target, locked Tier 1 base Yield at 0.5 Credits/Tick (derived via greedy-buyer simulation against the ticket 01 curve), Fold control visible-but-inert from Run start, no guided-tutorial beats needed.
 
 ## Not yet specified
 
-- The final spec document's own structure/assembly — depends on every numeric/
-  structural decision below landing first.
-- Testing strategy for the sim (what Vitest coverage the spec should require) —
-  depends on the data model, which depends on the Tier curve and Fold formula.
-- Exact TypeScript data model / types for Generators, Tiers, Upgrades, Meta-Upgrades —
-  depends on the numeric decisions below.
+- The final spec document's own structure/assembly — depends on the data model and
+  testing strategy tickets below landing first.
 - How the Meta-Upgrade slot count grows across later Folds (beyond this slice's
   fixed 3) — depends on a further-Fold pacing design that's out of this slice's
   scope until multiple Folds are being designed.
