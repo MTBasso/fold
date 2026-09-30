@@ -1,6 +1,7 @@
 import { META_UPGRADE_ROSTER } from "../sim/data";
 import { canPurchaseMetaUpgrade } from "../sim/metaUpgrades";
 import type { MetaSaveState } from "../sim/types";
+import { META_UPGRADE_FLAVOR } from "./upgradeFlavor";
 
 const styles = {
   overlay: {
@@ -41,12 +42,16 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
     background: "var(--panel)",
     border: "1px solid var(--border)",
     borderRadius: 8,
     padding: "8px 12px",
     fontSize: 13,
   },
+  metaText: { display: "flex", flexDirection: "column" as const, gap: 2, textAlign: "left" as const },
+  metaName: { fontFamily: "var(--font-display)", fontSize: 12, letterSpacing: "0.04em" },
+  metaDescription: { fontSize: 11, color: "var(--text-dim)" },
   metaBuy: {
     background: "none",
     border: "1px solid var(--magenta)",
@@ -82,13 +87,17 @@ export function FoldOverlay({ shardsIfFoldNow, canFold, meta, onConfirm, onCance
           Owned Shards: {meta.singularityShards} — spend on Meta-Upgrades (permanent, survive every future Fold)
         </div>
         {META_UPGRADE_ROSTER.map((upgrade) => {
+          const flavor = META_UPGRADE_FLAVOR[upgrade.id];
           const owned = meta.metaUpgradesOwned.includes(upgrade.id);
           const error = canPurchaseMetaUpgrade(meta, upgrade.id);
           return (
             <div key={upgrade.id} style={styles.metaRow}>
-              <span>
-                {upgrade.id} ({upgrade.costShards} Shard)
-              </span>
+              <div style={styles.metaText}>
+                <div style={styles.metaName}>
+                  {flavor?.name ?? upgrade.id} ({upgrade.costShards} Shard)
+                </div>
+                <div style={styles.metaDescription}>{flavor?.description}</div>
+              </div>
               {owned ? (
                 <span style={{ color: "var(--cyan)" }}>owned</span>
               ) : (
