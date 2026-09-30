@@ -19,6 +19,8 @@ export interface OfflineProgressResult {
   cappedElapsedMs: number;
   /** Each Tier's production-cycle progress after the offline span, carried forward. */
   cycleProgressTicks: RunSaveState["cycleProgressTicks"];
+  /** Tiers whose cycle completed during the offline span are flipped back to unarmed. */
+  armedTiers: RunSaveState["armedTiers"];
 }
 
 export function computeOfflineProgress(
@@ -31,12 +33,17 @@ export function computeOfflineProgress(
 ): OfflineProgressResult {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const elapsedTicks = Math.floor(cappedElapsedMs / TICK_MS);
-  const { creditsEarned, cycleProgressTicks: nextCycleProgressTicks } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber, armedTiers);
+  const {
+    creditsEarned,
+    cycleProgressTicks: nextCycleProgressTicks,
+    armedTiers: nextArmedTiers,
+  } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber, armedTiers);
   return {
     creditsEarned,
     elapsedTicks,
     cappedElapsedMs,
     cycleProgressTicks: nextCycleProgressTicks,
+    armedTiers: nextArmedTiers,
   };
 }
 
@@ -50,6 +57,7 @@ export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly 
       credits: run.credits + result.creditsEarned,
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + result.creditsEarned,
       cycleProgressTicks: result.cycleProgressTicks,
+      armedTiers: result.armedTiers,
       lastTickAtMs: nowMs,
     },
     result,

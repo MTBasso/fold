@@ -14,7 +14,11 @@ const ALL_ARMED: RunSaveState["armedTiers"] = [true, true, true, true, true, tru
  * testing the closed-form in isolation can't catch a derivation bug, only a
  * replay comparison can (ticket 09). Cycle-aware: replays advanceCycles one Tick
  * at a time, same as the live engine would, so it also catches a cycle-accounting
- * drift between offline and live Ticks, not just a total-Credits drift.
+ * drift between offline and live Ticks, not just a total-Credits drift. Threads
+ * armedTiers forward tick-by-tick too, so the single-use-arm disarm (2026-09-30
+ * Decisions addendum) plays out identically to how the closed form applies it in
+ * one shot — a Tier that completes on tick k of the replay goes unarmed for
+ * ticks k+1..N, same as the closed form capping at one cycle for the whole span.
  */
 function naiveReplay(
   modulesOwned: RunSaveState["modulesOwned"],
@@ -22,17 +26,20 @@ function naiveReplay(
   activeEffects: readonly UpgradeEffect[],
   elapsedMs: number,
   dockedTierNumber: number,
-): { creditsEarned: number; cycleProgressTicks: RunSaveState["cycleProgressTicks"] } {
+  armedTiers: RunSaveState["armedTiers"],
+): { creditsEarned: number; cycleProgressTicks: RunSaveState["cycleProgressTicks"]; armedTiers: RunSaveState["armedTiers"] } {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const ticks = Math.floor(cappedElapsedMs / TICK_MS);
   let credits = 0;
   let progress = cycleProgressTicks;
+  let armed = armedTiers;
   for (let t = 0; t < ticks; t++) {
-    const step = advanceCycles(modulesOwned, progress, activeEffects, 1, dockedTierNumber, ALL_ARMED);
+    const step = advanceCycles(modulesOwned, progress, activeEffects, 1, dockedTierNumber, armed);
     credits += step.creditsEarned;
     progress = step.cycleProgressTicks;
+    armed = step.armedTiers;
   }
-  return { creditsEarned: credits, cycleProgressTicks: progress };
+  return { creditsEarned: credits, cycleProgressTicks: progress, armedTiers: armed };
 }
 
 const OWNED: RunSaveState["modulesOwned"] = [12, 6, 3, 1, 0, 0];
@@ -48,13 +55,14 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     ["zero elapsed time", 0],
   ])("matches the replay for %s", (_label, elapsedMs) => {
     const closedForm = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
-    const replayed = naiveReplay(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2);
+    const replayed = naiveReplay(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
 
-    // Precision 4 (not the default 2): tight enough to catch a derivation bug,
-    // loose enough to absorb float drift from summing ~28,800 ticks individually
-    // in the replay (the closed-form multiplies once and doesn't accumulate it).
-    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 4);
+    // Every owned Tier's cycle is short enough (max length 6) to complete well
+    // within any of these spans and then disarm — so both the closed form and
+    // the replay should agree exactly, not just approximately.
+    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 10);
     expect(closedForm.cycleProgressTicks).toEqual(replayed.cycleProgressTicks);
+    expect(closedForm.armedTiers).toEqual(replayed.armedTiers);
   });
 
   it("matches the replay starting from mid-cycle progress, not just zero", () => {
@@ -65,10 +73,11 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     const elapsedMs = 37 * TICK_MS;
 
     const closedForm = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
-    const replayed = naiveReplay(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2);
+    const replayed = naiveReplay(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
 
-    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 4);
+    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 10);
     expect(closedForm.cycleProgressTicks).toEqual(replayed.cycleProgressTicks);
+    expect(closedForm.armedTiers).toEqual(replayed.armedTiers);
   });
 
   it("caps elapsed Ticks at the 8h boundary, not beyond", () => {
@@ -79,31 +88,49 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     expect(pastCap.elapsedTicks).toBe(atCap.elapsedTicks);
   });
 
-  it("advances every owned Tier while offline, not just the Docked one (ADR 0002)", () => {
+  it("advances every owned, armed Tier while offline, not just the Docked one (ADR 0002), each capped at one cycle", () => {
     // OWNED has units on Tiers 1-4, Docked at Tier 2: a returning player must earn
-    // Credits from every owned Tier, with only Tier 2 carrying the Docked bonus.
+    // Credits from every owned Tier that completes, with only Tier 2 carrying the
+    // Docked bonus. Each Tier can complete at most once per offline span before
+    // disarming (2026-09-30 Decisions addendum, supersedes F1b).
     const midProgress: RunSaveState["cycleProgressTicks"] = [0, 1, 2, 3, 0, 0];
     const elapsedMs = 3 * TICK_MS;
 
-    const { cycleProgressTicks, creditsEarned } = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
+    const { cycleProgressTicks, armedTiers, creditsEarned } = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
 
-    // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles, unboosted.
+    // Tier 1 (cycleLength 1): 0 + 3 Ticks >= 1 — completes (single payout), disarms.
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const tier1Payout = OWNED[0] * effectiveUnitYield(1, tier1.unitYield, EFFECTS) * tier1.cycleLengthTicks * 3 * effectivePlanetMultiplier(tier1, false);
-    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles, boosted.
+    const tier1Payout = OWNED[0] * effectiveUnitYield(1, tier1.unitYield, EFFECTS) * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, false);
+    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks >= 2 — completes, boosted, disarms.
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const tier2Payout = OWNED[1] * effectiveUnitYield(2, tier2.unitYield, EFFECTS) * tier2.cycleLengthTicks * 2 * effectivePlanetMultiplier(tier2, true);
-    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle, unboosted.
+    const tier2Payout = OWNED[1] * effectiveUnitYield(2, tier2.unitYield, EFFECTS) * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
+    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5 >= 4 — completes, disarms.
     const tier3 = SECTOR_ALPHA_TIERS[2]!;
-    const tier3Payout = OWNED[2] * effectiveUnitYield(3, tier3.unitYield, EFFECTS) * tier3.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier3, false);
-    // Tier 4 (cycleLength 6): 3 + 3 Ticks = 6, exactly 1 whole cycle, unboosted.
+    const tier3Payout = OWNED[2] * effectiveUnitYield(3, tier3.unitYield, EFFECTS) * tier3.cycleLengthTicks * effectivePlanetMultiplier(tier3, false);
+    // Tier 4 (cycleLength 6): 3 + 3 Ticks = 6 >= 6 — completes, disarms.
     const tier4 = SECTOR_ALPHA_TIERS[3]!;
-    const tier4Payout = OWNED[3] * effectiveUnitYield(4, tier4.unitYield, EFFECTS) * tier4.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier4, false);
+    const tier4Payout = OWNED[3] * effectiveUnitYield(4, tier4.unitYield, EFFECTS) * tier4.cycleLengthTicks * effectivePlanetMultiplier(tier4, false);
 
     expect(creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout + tier4Payout, 10);
-    expect(cycleProgressTicks[1]).not.toBe(midProgress[1]); // Tier 2 (Docked): advanced
-    expect(cycleProgressTicks[2]).not.toBe(midProgress[2]); // Tier 3: advanced too, not frozen
-    expect(cycleProgressTicks[3]).not.toBe(midProgress[3]); // Tier 4: advanced too, not frozen
+    expect(cycleProgressTicks[0]).toBe(0);
+    expect(cycleProgressTicks[1]).toBe(0);
+    expect(cycleProgressTicks[2]).toBe(0);
+    expect(cycleProgressTicks[3]).toBe(0);
+    expect(armedTiers.slice(0, 4)).toEqual([false, false, false, false]);
+  });
+
+  it("caps an armed Tier at one cycle's payout offline, not however many cycles the elapsed span would fit (2026-09-30 addendum)", () => {
+    // Tier 1's cycleLength is 1 Tick — an 8h offline span is 28,800 Ticks, which
+    // under the old always-armed model would complete 28,800 cycles. Now it
+    // completes exactly one, then sits disarmed for the rest of the span.
+    const owned: RunSaveState["modulesOwned"] = [10, 0, 0, 0, 0, 0];
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
+
+    const result = computeOfflineProgress(owned, ZERO_PROGRESS, [], OFFLINE_PROGRESS_CAP_MS, 1, ALL_ARMED);
+
+    const onePayout = owned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, true);
+    expect(result.creditsEarned).toBeCloseTo(onePayout, 10);
+    expect(result.armedTiers[0]).toBe(false);
   });
 });
 
@@ -114,5 +141,6 @@ describe("offline progress: an unarmed Tier earns nothing offline (F2b)", () => 
 
     expect(result.creditsEarned).toBe(0);
     expect(result.cycleProgressTicks).toEqual(ZERO_PROGRESS);
+    expect(result.armedTiers).toEqual(unarmed);
   });
 });

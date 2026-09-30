@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
-import { collectActiveEffects, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
+import { collectActiveEffects, cycleSpeedMultiplier, effectiveCycleLength, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
 import { Sidebar, type ModuleRow } from "./ui/Sidebar";
 import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
@@ -93,13 +93,16 @@ export default function App() {
     const producing = owned > 0 && armed;
     const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
     const isDocked = tierNumber === run.dockedTierNumber;
+    const cycleLengthTicks = effectiveCycleLength(tier.cycleLengthTicks, owned);
     return {
       tierNumber,
       owned,
       nextCost,
-      contribution: producing ? owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked) : 0,
-      cycleProgress: (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks,
-      cycleLengthTicks: tier.cycleLengthTicks,
+      contribution: producing
+        ? owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked) * cycleSpeedMultiplier(owned)
+        : 0,
+      cycleProgress: (run.cycleProgressTicks[i] ?? 0) / cycleLengthTicks,
+      cycleLengthTicks,
       isDocked,
       affordable: run.credits >= nextCost,
       armed,

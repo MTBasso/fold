@@ -52,10 +52,14 @@ export interface RunSaveState {
   highestPlanetUnlocked: number;
   /**
    * Indexed by Tier (0-indexed, like modulesOwned). A Tier only accrues cycle
-   * progress/Credits while armed — see economy.ts:advanceCycles. One click arms a
-   * Tier and it stays armed until Fold; a freshly-purchased Tier (owned 0->1) starts
-   * unarmed, forcing the click-to-start flow (see the v3->v4 migration in save.ts
-   * for the grandfathering rule on already-owned Tiers).
+   * progress/Credits while armed — see economy.ts:advanceCycles. Arming is
+   * single-use: one click arms a Tier, it completes at most one production
+   * cycle, then flips back to unarmed and needs a fresh click — this is what
+   * makes clicking a recurring action until the Tier's `autoProduce` Upgrade
+   * (step 2) is bought, which keeps it running without needing re-arming. A
+   * freshly-purchased Tier (owned 0->1) starts unarmed, forcing the
+   * click-to-start flow (see the v3->v4 migration in save.ts for the
+   * grandfathering rule on already-owned Tiers).
    */
   armedTiers: [boolean, boolean, boolean, boolean, boolean, boolean];
 }

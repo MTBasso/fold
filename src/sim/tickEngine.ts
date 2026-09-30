@@ -36,7 +36,7 @@ export function advanceTicks(run: RunSaveState, activeEffects: readonly UpgradeE
     return { run, result: { creditsEarned: 0, elapsedTicks: 0 } };
   }
 
-  const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks, run.dockedTierNumber, run.armedTiers);
+  const { creditsEarned, cycleProgressTicks, armedTiers } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks, run.dockedTierNumber, run.armedTiers);
 
   return {
     run: {
@@ -44,6 +44,7 @@ export function advanceTicks(run: RunSaveState, activeEffects: readonly UpgradeE
       credits: run.credits + creditsEarned,
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + creditsEarned,
       cycleProgressTicks,
+      armedTiers,
       // Advance by whole Ticks only, from where we left off — not to `nowMs` — so a
       // sub-Tick remainder (e.g. called every 100ms) carries forward instead of
       // being silently dropped on every call.

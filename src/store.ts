@@ -123,7 +123,7 @@ export const useFoldStore = create<FoldStore>((set, get) => ({
     set({ run: { ...nextRun, highestPlanetUnlocked: recomputeHighestPlanetUnlocked(nextRun) } });
   },
 
-  /** One click arms an owned Tier and it stays armed until Fold (F1b) — a no-op if already armed or not owned. */
+  /** One click arms an owned Tier for its next production cycle (single-use — see types.ts's armedTiers doc) — a no-op if already armed or not owned. */
   armTier: (tierNumber) => {
     const { run } = get();
     const tierIndex = tierNumber - 1;
