@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
-import { collectActiveEffects, cycleSpeedMultiplier, effectiveCycleLength, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
+import { collectActiveEffects, cycleSpeedMultiplier, effectiveCycleLength, effectivePlanetMultiplier, effectiveUnitYield, hasAutoProduce, totalRatePerSecond } from "./sim/economy";
 import { Sidebar, type ModuleRow } from "./ui/Sidebar";
 import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
@@ -72,14 +72,7 @@ export default function App() {
   }
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
-  const dockedTier = SECTOR_ALPHA_TIERS[run.dockedTierNumber - 1];
   const ratePerSecond = totalRatePerSecond(run.modulesOwned, activeEffects, run.armedTiers);
-  const dockedRatePerSecond =
-    dockedTier && run.armedTiers[run.dockedTierNumber - 1]
-      ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) *
-        effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects) *
-        effectivePlanetMultiplier(dockedTier)
-      : 0;
 
   const handleConfirmFold = () => {
     fold();
@@ -90,7 +83,8 @@ export default function App() {
     const tierNumber = i + 1;
     const owned = run.modulesOwned[i] ?? 0;
     const armed = run.armedTiers[i] ?? false;
-    const producing = owned > 0 && armed;
+    const automated = hasAutoProduce(tierNumber, activeEffects);
+    const producing = owned > 0 && (armed || automated);
     const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
     const isDocked = tierNumber === run.dockedTierNumber;
     const cycleLengthTicks = effectiveCycleLength(tier.cycleLengthTicks, owned);
@@ -106,6 +100,7 @@ export default function App() {
       isDocked,
       affordable: run.credits >= nextCost,
       armed,
+      automated,
       producing,
     };
   });
@@ -129,7 +124,7 @@ export default function App() {
           <PlanetMap
             dockedTierNumber={run.dockedTierNumber}
             highestPlanetUnlocked={run.highestPlanetUnlocked}
-            dockedRatePerSecond={dockedRatePerSecond}
+            planetResourcesOwned={run.planetResourcesOwned}
             onDock={dock}
           />
         </div>

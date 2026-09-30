@@ -37,6 +37,7 @@ const styles = {
   },
   head: { display: "flex", alignItems: "center", gap: 8 },
   dockedBadge: { marginLeft: "auto", fontSize: 9, fontWeight: 700, letterSpacing: "0.04em", color: "var(--cyan)" },
+  automatedBadge: { fontSize: 9, fontWeight: 700, letterSpacing: "0.04em", color: "var(--magenta)" },
   icon: {
     width: 26,
     height: 26,
@@ -98,7 +99,9 @@ export interface ModuleRow {
   affordable: boolean;
   /** Whether this Tier has been armed by a click — see types.ts's armedTiers doc. */
   armed: boolean;
-  /** owned > 0 && armed — a Tier only earns Credits while this is true (F1b). */
+  /** Owns this Tier's `autoProduce` Upgrade (step 2) — never needs (re-)arming. */
+  automated: boolean;
+  /** owned > 0 && (armed || automated) — a Tier only earns Credits while this is true (F1b/F3b). */
   producing: boolean;
 }
 
@@ -133,6 +136,7 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                   <div style={styles.head}>
                     <div style={styles.icon}>{TIER_ICONS[i]}</div>
                     <div style={styles.name}>{TIER_NAMES[i]}</div>
+                    {row.automated && <div style={styles.automatedBadge}>AUTOMATED</div>}
                     {row.isDocked && <div style={styles.dockedBadge}>DOCKED</div>}
                   </div>
                   <div className="mono" style={styles.detailRow}>
@@ -152,7 +156,7 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                       <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
                     </div>
                   )}
-                  {row.owned > 0 && !row.armed && (
+                  {row.owned > 0 && !row.armed && !row.automated && (
                     <>
                       <span style={styles.unarmed}>idle — not producing</span>
                       <button style={styles.arm} onClick={() => onArmTier(row.tierNumber)}>
