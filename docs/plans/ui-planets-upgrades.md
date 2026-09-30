@@ -40,7 +40,7 @@ followed it — not re-derived here:
 ## Status
 
 1. Upgrade/Meta-Upgrade flavor data: not started
-2. GeneratorCard drops its upgrade row: not started
+2. GeneratorCard drops its upgrade row: built on ui-planets-upgrades/step-2-card-cleanup
 3. Sidebar becomes the Mothership Upgrades panel: not started
 4. PlanetMap orbit layout: not started
 5. Fold overlay Meta-Upgrade naming: not started
