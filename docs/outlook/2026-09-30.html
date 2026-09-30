@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold — outlook</title>
+<style>
+:root{
+  --bg:#0b0c0f; --surface:#141519; --fg:#e8e9ec; --muted:#9a9ea8; --faint:#5c6068; --plate:#e8e9ec; --onplate:#0b0c0f; --accent:#6ea8fe;
+  --line:#22242a; --line2:#2c2f37; --wash:#1a1c21;
+  --good:#4caf7d; --warn:#e0a63a; --bad:#e0605a;
+  --radius:10px; --gap:16px;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --disp:var(--ui);
+  color-scheme:dark;
+}
+:root:has(#light:checked){
+  --bg:#f7f7f8; --surface:#fff; --fg:#15161a; --muted:#5c6068; --faint:#8b8f97; --plate:#15161a; --onplate:#fff;
+  --line:#e4e5e8; --line2:#d6d8dc; --wash:#eeeff1; color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--ui)}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 16px 80px}
+label.theme{position:fixed;right:16px;top:12px;z-index:9;font:600 10px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;border:1px solid var(--line2);background:var(--bg);padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--muted)}
+label.theme input{display:none}
+label.theme::after{content:"Dark"} :root:has(#light:checked) label.theme::after{content:"Light"}
+h1{font:600 30px/1.15 var(--disp);margin:0 0 4px}
+h2{font:600 18px/1.2 var(--disp);margin:40px 0 12px;padding-top:16px;border-top:1px solid var(--line2)}
+p{margin:6px 0;color:var(--muted);max-width:80ch}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.chip{font:600 10px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2);border-radius:6px;padding:6px 9px;color:var(--muted);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:20px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.tile .n{font:700 26px/1 var(--disp)}
+.tile .l{font:600 10px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-top:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px}
+.card h3{font:600 15px/1.3 var(--ui);margin:0 0 4px;display:flex;gap:8px;align-items:baseline}
+.sev{font:700 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;border-radius:4px;padding:3px 7px}
+.sev.high{background:color-mix(in srgb, var(--bad) 20%, transparent);color:var(--bad)}
+.sev.medium{background:color-mix(in srgb, var(--warn) 20%, transparent);color:var(--warn)}
+.sev.low{background:color-mix(in srgb, var(--good) 20%, transparent);color:var(--good)}
+.evidence{font:12px/1.5 var(--mono);color:var(--faint);background:var(--wash);border-radius:6px;padding:8px 10px;margin-top:8px;overflow-x:auto}
+.src{font:11px/1 var(--ui);color:var(--faint);margin-top:6px}
+.feat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:10px}
+.feat h3{font:600 16px/1.3 var(--ui);margin:0 0 6px}
+.feat .why{font:12px/1.5 var(--ui);color:var(--muted)}
+.empty{color:var(--faint);font-style:italic}
+</style>
+</head>
+<body>
+<label class="theme"><input type="checkbox" id="light"></label>
+
+<div class="wrap">
+<h1>Fold — outlook</h1>
+<p>A browser idle/incremental game (sci-fi space-colonization skin): automate ore extraction across escalating Generator Tiers, then Fold to prestige-reset for permanent Singularity Shards.</p>
+<div class="meta">
+  <span class="chip">2026-09-30</span>
+  <span class="chip">TypeScript / React 19 / Zustand / Vite</span>
+  <span class="chip">master @ 0dd98c5 (+ uncommitted)</span>
+  <span class="chip">tests: yes — 53/53 passing</span>
+  <span class="chip">CI: yes — deploy.yml → Pages</span>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="n">13</div><div class="l">commits / 30d</div></div>
+  <div class="tile"><div class="n">52</div><div class="l">tracked files</div></div>
+  <div class="tile"><div class="n">0</div><div class="l">TODO / FIXME</div></div>
+  <div class="tile"><div class="n">2</div><div class="l">high-severity findings</div></div>
+</div>
+
+<h2>State</h2>
+<p>The first-playable slice (sim + engine/UI + persistence) shipped in commit <code>8fcad45</code>, assembled from ten resolved design tickets in <code>.scratch/fold-first-slice/</code>; <code>0dd98c5</code> added the GitHub Pages deploy workflow right after. All 53 tests pass and <code>tsc --noEmit</code> is clean on the committed tree. Five <code>src/sim</code> files are currently uncommitted, implementing a substantial new per-Tier production-cycle mechanic (chunked payouts instead of continuous per-Tick) — in-progress, not stray edits, but its own in-code comments reference a "wayfinder map #1" and tickets #2/#4 that don't exist anywhere in this repo, and it introduces two real bugs (below).</p>
+
+<h2>Findings</h2>
+<div class="card">
+  <h3>Double-payout on return from offline<span class="sev high">high</span></h3>
+  <p>applyOfflineProgress pays the correct total Credits for an offline gap but never advances cycleProgressTicks. A Tier mid-cycle when the player left can complete that same cycle again on the very next live Tick after returning — e.g. Tier 2 (cycleLengthTicks=2, owned=5, unitYield=3) at cycleProgressTicks[1]=1 earns 30 Credits offline, then 30 more on the next Tick: 60 for ~3 ticks' worth instead of ~45.</p>
+  <div class="evidence">src/sim/offlineProgress.ts:49 (applyOfflineProgress) · src/sim/tickEngine.ts:42-57</div>
+  <div class="src">source: code-review</div>
+</div>
+<div class="card">
+  <h3>Missing save migration for the new cycleProgressTicks field<span class="sev high">high</span></h3>
+  <p>SAVE_VERSION stays 1 and migrateEnvelope only transforms on a version mismatch, so an existing on-disk v1 save (no cycleProgressTicks) loads untouched. The first advanceTicks call spreads <code>[...run.cycleProgressTicks]</code> against undefined and throws immediately — a hard crash for any returning player once this ships without a version bump + migration.</p>
+  <div class="evidence">src/sim/save.ts:52-59 (migrateEnvelope) · src/sim/tickEngine.ts:42</div>
+  <div class="src">source: code-review</div>
+</div>
+<div class="card">
+  <h3>No test covers the offline→live-tick sequence<span class="sev medium">medium</span></h3>
+  <p>All 53 tests pass despite the double-payout bug above: offlineProgress.test.ts and tickEngine.test.ts each test their function in isolation, never chained together.</p>
+  <div class="evidence">src/sim/tickEngine.test.ts (whole file — no chained case)</div>
+  <div class="src">source: code-review</div>
+</div>
+<div class="card">
+  <h3>Cycle mechanic has no UI surface yet<span class="sev medium">medium</span></h3>
+  <p>grep across src/ui/ for cycleProgressTicks / creditsPerTick / Rate returns nothing. Once this lands, Credits will visibly jump in per-Tier chunks with no progress indicator — at odds with spec.md §8's "contribution to total Rate" card intent.</p>
+  <div class="evidence">src/ui/GeneratorCard.tsx (no reference)</div>
+  <div class="src">source: heuristic scan</div>
+</div>
+<div class="card">
+  <h3>npm test isn't part of the deploy workflow<span class="sev low">low</span></h3>
+  <p>deploy.yml's build step only runs tsc --noEmit && vite build; a failing Vitest suite wouldn't block a Pages deploy. Worth confirming this is intentional for a fast solo-dev loop rather than an oversight.</p>
+  <div class="evidence">.github/workflows/deploy.yml</div>
+  <div class="src">source: heuristic scan</div>
+</div>
+
+<h2>Feature suggestions</h2>
+<div class="feat">
+  <h3>1. Sector Beta — the second unlockable Sector</h3>
+  <p class="why">CONTEXT.md already defines "Sector" as an unlockable content gate revealing new Generator Tiers — the vocabulary exists, the mechanic doesn't. map.md's "Out of scope" explicitly deferred a second Sector "as a fresh effort once this slice ships" — the first slice has now shipped (8fcad45 + the deploy workflow), making this the natural next wayfinder effort.</p>
+</div>
+<div class="feat">
+  <h3>2. Meta-Upgrade slot growth across later Folds</h3>
+  <p class="why">map.md's "Not yet specified" section names this directly: the first Fold ships exactly 3 slots (ticket 03, matching its 3-Shard payout) with no rule yet for slot 4+. It's the one open thread the project's own map already flags as needing a fresh ticket set.</p>
+</div>
+<div class="feat">
+  <h3>3. Cycle-mechanic UI surface</h3>
+  <p class="why">Once the in-flight production-cycle change lands (and the double-payout/migration findings above are fixed), GeneratorCard.tsx needs a per-Tier progress bar or countdown so chunked payouts read as intentional rhythm rather than a stutter — a concrete, scoped follow-up to work already underway.</p>
+</div>
+<div class="feat">
+  <h3>4. A real wayfinder ticket set for the cycle mechanic</h3>
+  <p class="why">The uncommitted diff's own comments reference "map #1" and tickets #2/#4 that don't exist in .scratch/, and every cycleLengthTicks value is flagged as an unrationalized placeholder. Running the same map → tickets → spec process used for fold-first-slice would document the per-Tier cycle lengths and give the self-flagged offline-reconciliation problem (finding #1) an actual place to be resolved.</p>
+</div>
+
+</div>
+</body>
+</html>

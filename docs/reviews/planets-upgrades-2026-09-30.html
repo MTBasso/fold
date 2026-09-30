@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planets &amp; Upgrades — UI/UX review</title>
+<style>
+/* CONTRACT (confirmed with Matheus, 2026-09-30): fonts Orbitron(display)/IBM Plex Sans(body)/IBM Plex Mono(numbers);
+   colours bg #070b14, panel #0f1730, panel-alt #131d3d, border #253357, text #dbe4f3/dim #7f8fb8,
+   accents cyan #4dd8c4 (rate/buy/docked), amber #f2a53c (credits), magenta #c77dff (upgrades/shards);
+   radii 8-14px; 1px solid borders, accent-coloured when highlighted; locked=opacity .5, disabled=opacity .45;
+   dark theme only, no light mode; tierFlavor.ts is explicitly cosmetic/unlocked, free to change. */
+:root{
+  --bg:#070b14; --surface:#0f1730; --fg:#dbe4f3; --muted:#7f8fb8; --faint:#5c6a91; --plate:#4dd8c4; --onplate:#04211c; --accent:#4dd8c4;
+  --line:#253357; --line2:#253357; --wash:#131d3d;
+  --radius:12px; --gap:10px;
+  --ui:'IBM Plex Sans','Segoe UI',sans-serif; --mono:'IBM Plex Mono','SFMono-Regular',monospace; --disp:'Orbitron','Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--ui)}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 16px 120px}
+h1{font:600 32px/1.1 var(--disp);margin:0 0 8px}
+h2{font:600 20px/1.2 var(--disp);margin:48px 0 4px;padding-top:20px;border-top:1px solid var(--line2)}
+p{margin:6px 0;color:var(--muted);max-width:70ch}
+.cap{font:600 10px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.sev{display:inline-block;margin-left:8px;font:700 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2);border-radius:4px;padding:3px 6px}
+.sev.high{color:#ff6b6b;border-color:#ff6b6b}
+.sev.medium{color:#f2a53c;border-color:#f2a53c}
+.sev.low{color:var(--muted)}
+.evidence{font:12px/1.4 var(--mono);color:var(--faint)}
+.opt{margin:18px 0 0}
+.opthead{display:flex;gap:12px;align-items:baseline;margin:0 0 8px;cursor:pointer}
+.opthead input{position:absolute;opacity:0;pointer-events:none}
+.id{font:700 12px/1 var(--mono);border:1px solid var(--line2);color:var(--fg);padding:5px 8px;border-radius:5px}
+.opthead:has(input:checked) .id{background:var(--plate);color:var(--onplate);border-color:transparent}
+.opthead:has(input:focus-visible) .id{outline:2px solid var(--accent);outline-offset:2px}
+.opthead b{font:600 15px/1.2 var(--ui)}
+.opthead span.t{color:var(--muted);font-size:13px}
+.screen{background:var(--bg);border:1px solid var(--line2);border-radius:calc(var(--radius) + 2px);padding:14px;overflow-x:auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:8px}
+.sp{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+.chip{font:600 10px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line2);border-radius:6px;padding:7px 10px;white-space:nowrap}
+.chip.on,.plate{background:var(--plate);color:var(--onplate);border-color:transparent}
+.mono{font-family:var(--mono)}
+.note{width:100%;margin-top:8px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:13px var(--ui)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line2);padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:8}
+#bar .sum{flex:1;font:12px/1.4 var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#send{font:600 11px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;background:var(--plate);color:var(--onplate);border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
+
+/* small reconstruction helpers, kept inside the project's own tokens/classes */
+.tier-icon{width:34px;height:34px;border-radius:8px;background:var(--wash);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:16px}
+.planet-chip{flex-shrink:0;width:88px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:11px;text-align:center}
+.planet-chip.docked{border-color:var(--accent);background:var(--wash)}
+.planet-chip.locked{opacity:.5}
+.sidebar-row{padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;border-radius:6px}
+.upgrade-row{margin-top:4px;padding-top:8px;border-top:1px solid var(--wash);display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.upgrade-buy{background:none;border:1px solid #c77dff;color:#c77dff;border-radius:6px;padding:4px 8px;font-size:11px}
+.buy-btn{background:var(--plate);color:var(--onplate);border:none;border-radius:8px;padding:8px;font-weight:600;font-size:13px;width:100%}
+.badge-cyan{font-size:10px;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Planets &amp; Upgrades: options</h1>
+<p>Judged: the Planet map strip (PlanetMap.tsx), the per-Tier Sidebar list (Sidebar.tsx), the Module/Upgrade cards (GeneratorCard.tsx), and the Meta-Upgrade list in the Fold overlay (FoldOverlay.tsx) — against the confirmed contract above, on: visual hierarchy, consistency, readability, discoverability, feedback/state, density, wording.</p>
+<p class="cap">"Now" is redrawn from the source code, not a screenshot. Pick one option per finding and press Send.</p>
+
+<!-- F1 -->
+<h2 id="F1">F1 · Upgrades render as raw internal ids, not names<span class="sev high">high</span></h2>
+<p>The player-facing purchase button for both Run Upgrades and Meta-Upgrades shows the literal data key — "tier1-yield", "meta-yield-all" — because <code>UpgradeConfig</code>/<code>MetaUpgradeConfig</code> have no <code>name</code> or <code>description</code> field at all. This is the concrete blocker to "rebrand the current upgrades": there is currently nothing to rebrand into mothership language without a data model change.</p>
+<p class="evidence">src/ui/GeneratorCard.tsx:144 · src/ui/FoldOverlay.tsx:87-89 · src/sim/types.ts:21-32 (UpgradeConfig/MetaUpgradeConfig) · src/sim/data.ts:33-44 (UPGRADE_ROSTER/META_UPGRADE_ROSTER ids)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="a" checked><span class="id">F1a</span><b>Now</b><span class="t">raw id + cost, no name</span></label>
+  <div class="screen"><div class="card" style="max-width:260px">
+    <div class="upgrade-row"><span class="mono">tier1-yield (20 Cr)</span><button class="upgrade-buy">Buy</button></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="b"><span class="id">F1b</span><b>Add name/flavor to the sim data</b><span class="t">small, mechanical field add — mirrors how tierFlavor.ts already separates flavor from mechanics</span></label>
+  <div class="screen"><div class="card" style="max-width:260px">
+    <div class="upgrade-row"><span>Drone Swarm Calibration <span class="mono" style="color:var(--faint)">(20 Cr)</span></span><button class="upgrade-buy">Buy</button></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="c"><span class="id">F1c</span><b>External lookup table only</b><span class="t">new upgradeFlavor.ts, sim types untouched — stricter separation, but a second id list to keep in sync as the roster grows</span></label>
+  <div class="screen"><div class="card" style="max-width:260px">
+    <div class="upgrade-row"><span>Drone Swarm Calibration <span class="mono" style="color:var(--faint)">(20 Cr)</span></span><button class="upgrade-buy">Buy</button></div>
+    <p class="cap" style="margin-top:6px">same visual, different file: src/ui/upgradeFlavor.ts</p>
+  </div></div>
+</div>
+<textarea class="note" name="note-F1" rows="1" placeholder="Anything to add about F1? (optional)"></textarea>
+
+<!-- F2 -->
+<h2 id="F2">F2 · Planet chips reuse Module icons, not planet visuals<span class="sev high">high</span></h2>
+<p>PlanetMap renders each Planet with <code>TIER_ICONS</code> — 🛰️⛏️🏭🔥🛰️🌀 — the same icon set the Module card uses for the thing you buy, not the place you land. A strip of equipment emoji doesn't read as a solar system to dock at; it reads as another inventory list, which works against the "mothership lands on a planet" reframing the request is asking for.</p>
+<p class="evidence">src/ui/PlanetMap.tsx:52 · src/ui/tierFlavor.ts:4-5 (TIER_ICONS/TIER_NAMES, explicitly marked cosmetic-only, no ticket locks them)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="a" checked><span class="id">F2a</span><b>Now</b><span class="t">planet chip icon = module icon (🛰️ ⛏️ 🏭 🔥 🛰️ 🌀)</span></label>
+  <div class="screen"><div class="row">
+    <div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div>
+    <div class="planet-chip"><div style="font-size:20px">⛏️</div><div>Mining Rig</div></div>
+    <div class="planet-chip locked"><div style="font-size:20px">🔒</div><div>???</div></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="b"><span class="id">F2b</span><b>Give planets their own identity</b><span class="t">a distinct colored orb per planet, keyed to the resource at that Tier; module icon stays on the card, not the map</span></label>
+  <div class="screen"><div class="row">
+    <div class="planet-chip docked"><div style="font-size:20px">🪐</div><div>Ferrus</div><div class="badge-cyan">🚀 docked</div></div>
+    <div class="planet-chip"><div style="font-size:20px">🌑</div><div>Vantrek</div></div>
+    <div class="planet-chip locked"><div style="font-size:20px">🔒</div><div>???</div></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="c"><span class="id">F2c</span><b>Orbit layout</b><span class="t">planets placed at increasing distance from a sun icon — most thematic, biggest layout change from today's flat strip</span></label>
+  <div class="screen"><div class="row" style="align-items:flex-end;gap:18px">
+    <div style="font-size:22px">☀️</div>
+    <div class="planet-chip docked" style="margin-bottom:0"><div style="font-size:16px">🪐</div><div>Ferrus</div></div>
+    <div class="planet-chip" style="margin-bottom:14px"><div style="font-size:18px">🌑</div><div>Vantrek</div></div>
+    <div class="planet-chip locked" style="margin-bottom:26px"><div style="font-size:20px">🔒</div><div>???</div></div>
+  </div></div>
+</div>
+<textarea class="note" name="note-F2" rows="1" placeholder="Anything to add about F2? (optional)"></textarea>
+
+<!-- F3 -->
+<h2 id="F3">F3 · Sidebar duplicates the Planet map with different behaviour<span class="sev medium">medium</span></h2>
+<p>The Sidebar lists the same 6 Tiers with the same icon+name as PlanetMap, but clicking a Sidebar row only scrolls to the card (<code>handleSelectTier</code>) while clicking a PlanetMap chip actually Docks. Neither shows the current Docked Tier the same way the other does — the Sidebar has no Docked indicator at all. Two lists, two behaviours, one of them invisible.</p>
+<p class="evidence">src/ui/Sidebar.tsx:46-56 · src/ui/PlanetMap.tsx:44-56 · src/App.tsx:90-92 (handleSelectTier scrolls, does not dock), 113-115</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="a" checked><span class="id">F3a</span><b>Now</b><span class="t">sidebar row list + map strip, no shared docked cue</span></label>
+  <div class="screen"><div class="row" style="align-items:flex-start;gap:20px">
+    <div class="col" style="width:150px">
+      <div class="sidebar-row"><span>🛰️ Drone</span><span class="mono" style="color:var(--faint)">3</span></div>
+      <div class="sidebar-row"><span>⛏️ Mining Rig</span><span class="mono" style="color:var(--faint)">1</span></div>
+    </div>
+    <div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="b"><span class="id">F3b</span><b>Mirror the docked cue</b><span class="t">sidebar row for the Docked Tier gets the same cyan border/bg PlanetMap uses; still scrolls, doesn't dock</span></label>
+  <div class="screen"><div class="row" style="align-items:flex-start;gap:20px">
+    <div class="col" style="width:150px">
+      <div class="sidebar-row" style="border:1px solid var(--accent);background:var(--wash)"><span>🛰️ Drone</span><span class="mono" style="color:var(--accent)">3</span></div>
+      <div class="sidebar-row"><span>⛏️ Mining Rig</span><span class="mono" style="color:var(--faint)">1</span></div>
+    </div>
+    <div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="c"><span class="id">F3c</span><b>Drop the Sidebar</b><span class="t">PlanetMap already does navigation + docking; cards sit directly below it — fewer moving parts, but loses a locked-Tier-name-hidden list some players may scan</span></label>
+  <div class="screen"><div class="row"><div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div>
+    <div class="planet-chip"><div style="font-size:20px">⛏️</div><div>Mining Rig</div></div>
+    <p class="cap" style="margin-left:8px;align-self:center">sidebar column removed, cards get the freed width</p>
+  </div></div>
+</div>
+<textarea class="note" name="note-F3" rows="1" placeholder="Anything to add about F3? (optional)"></textarea>
+
+<!-- F4 -->
+<h2 id="F4">F4 · The upgrade row reads as an afterthought bolted onto the module card<span class="sev medium">medium</span></h2>
+<p>Inside GeneratorCard, "Next unit" and "Contribution" get a labelled row each with clear hierarchy; the Upgrade — mechanically a different kind of purchase (permanent formula change vs repeatable unit) — gets one cramped row with an id, a number, and a tiny outlined button, no icon, no separation of "what it does".</p>
+<p class="evidence">src/ui/GeneratorCard.tsx:119-122 (detailRow styling) vs 141-154 (upgradeRow styling)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="a" checked><span class="id">F4a</span><b>Now</b><span class="t">one cramped row, no icon, id as label</span></label>
+  <div class="screen"><div class="card" style="max-width:240px">
+    <div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted)"><span>Contribution</span><span class="mono" style="color:var(--accent)">4.2/s</span></div>
+    <button class="buy-btn" style="margin-top:6px">Buy for 84 CR</button>
+    <div class="upgrade-row"><span class="mono">tier1-yield (20 Cr)</span><button class="upgrade-buy">Buy</button></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="b"><span class="id">F4b</span><b>Give the upgrade row equal weight</b><span class="t">same label/value rhythm as the rows above it, magenta accent already used by its own button</span></label>
+  <div class="screen"><div class="card" style="max-width:240px">
+    <div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted)"><span>Contribution</span><span class="mono" style="color:var(--accent)">4.2/s</span></div>
+    <button class="buy-btn" style="margin-top:6px">Buy for 84 CR</button>
+    <div class="upgrade-row"><span style="color:#c77dff">⚙ Drone Swarm Calibration</span><span class="mono" style="color:var(--faint)">20 Cr</span></div>
+    <button class="upgrade-buy" style="width:100%;margin-top:4px">Install</button>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="c"><span class="id">F4c</span><b>Split upgrades into their own panel</b><span class="t">clearer separation of "buy capacity" vs "install upgrade" per Planet, but an extra panel to scan per Planet</span></label>
+  <div class="screen"><div class="row" style="align-items:flex-start;gap:10px">
+    <div class="card" style="max-width:180px"><div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted)"><span>Contribution</span><span class="mono" style="color:var(--accent)">4.2/s</span></div><button class="buy-btn" style="margin-top:6px">Buy for 84 CR</button></div>
+    <div class="card" style="max-width:180px;border-color:#c77dff"><div style="color:#c77dff;font-size:12px">⚙ Drone Swarm Calibration</div><button class="upgrade-buy" style="width:100%;margin-top:6px">Install — 20 Cr</button></div>
+  </div></div>
+</div>
+<textarea class="note" name="note-F4" rows="1" placeholder="Anything to add about F4? (optional)"></textarea>
+
+<!-- F5 -->
+<h2 id="F5">F5 · Meta-Upgrades are unnamed at the highest-stakes moment<span class="sev medium">medium</span></h2>
+<p>The Fold overlay is where the player spends permanent Singularity Shards — a decision that survives every future Run — and each option is still just <code>{id} ({cost} Shard)</code>. No name, no icon, no sense of what it does or why it's different from a Run Upgrade.</p>
+<p class="evidence">src/ui/FoldOverlay.tsx:81-99 (metaList/metaRow) · src/sim/data.ts:41-44 (META_UPGRADE_ROSTER ids: meta-yield-all, meta-cost-all, meta-starting-credits)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="a" checked><span class="id">F5a</span><b>Now</b><span class="t">raw id + shard cost, no description</span></label>
+  <div class="screen"><div class="card" style="max-width:280px;border-color:#c77dff">
+    <div class="upgrade-row"><span class="mono">meta-yield-all (1 Shard)</span><button class="upgrade-buy">Buy</button></div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="b"><span class="id">F5b</span><b>Name as a permanent mothership refit</b><span class="t">reuses F1's name/description field, phrased to read as permanent hardware, distinct from a Run Upgrade</span></label>
+  <div class="screen"><div class="card" style="max-width:280px;border-color:#c77dff">
+    <div class="upgrade-row"><span style="color:#c77dff">🛠 Reinforced Hull Plating</span><span class="mono" style="color:var(--faint)">1 Shard</span></div>
+    <p class="cap" style="margin-top:4px">+10% Yield, every Planet, every future Run</p>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="c"><span class="id">F5c</span><b>Static flavor lookup, no sim change</b><span class="t">faster to ship, but a second table to keep in sync as the Meta-Upgrade roster grows past today's 3</span></label>
+  <div class="screen"><div class="card" style="max-width:280px;border-color:#c77dff">
+    <div class="upgrade-row"><span style="color:#c77dff">🛠 Reinforced Hull Plating</span><span class="mono" style="color:var(--faint)">1 Shard</span></div>
+    <p class="cap" style="margin-top:4px">same visual, sourced from src/ui/metaUpgradeFlavor.ts</p>
+  </div></div>
+</div>
+<textarea class="note" name="note-F5" rows="1" placeholder="Anything to add about F5? (optional)"></textarea>
+
+<!-- F6 -->
+<h2 id="F6">F6 · Locked planets give zero teaser<span class="sev low">low</span></h2>
+<p>Locked Planets show only 🔒 and "???" in both the map and the Sidebar — no hint of the resource or Module waiting there. For a "land and mine the next planet" framing, a flat mystery gives the player nothing pulling them forward.</p>
+<p class="evidence">src/ui/PlanetMap.tsx:53 · src/ui/Sidebar.tsx:52</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F6" value="a" checked><span class="id">F6a</span><b>Now</b><span class="t">🔒 / ??? only</span></label>
+  <div class="screen"><div class="planet-chip locked"><div style="font-size:20px">🔒</div><div>???</div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F6" value="b"><span class="id">F6b</span><b>Silhouette the resource</b><span class="t">show a dimmed module icon, keep the name hidden — "unscanned" instead of blank</span></label>
+  <div class="screen"><div class="planet-chip locked"><div style="font-size:20px;opacity:.6">🏭</div><div>unscanned</div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F6" value="c"><span class="id">F6c</span><b>Unlock-condition tooltip</b><span class="t">most informative, but text-heavy for an 88px chip</span></label>
+  <div class="screen"><div class="planet-chip locked" title="Dock at Mining Rig and own ≥1 to reveal"><div style="font-size:20px">🔒</div><div>???</div><div class="cap" style="font-size:9px">hover for unlock condition</div></div></div>
+</div>
+<textarea class="note" name="note-F6" rows="1" placeholder="Anything to add about F6? (optional)"></textarea>
+
+<!-- F7 -->
+<h2 id="F7">F7 · Docked gets three signals, producing-vs-idle gets none on the map<span class="sev low">low</span></h2>
+<p>A Docked planet chip carries a cyan border, a cyan-tinted background, and a "🚀 docked" badge — three simultaneous cues for one state. Meanwhile the mechanically important distinction per ADR 0001 (this Planet is producing Credits; the other five are frozen) has no equivalent cue on the map itself, only inside the card below it.</p>
+<p class="evidence">src/ui/PlanetMap.tsx:13-26 (planet() style fn), 54 (badge) · docs/adr/0001-exclusive-docked-production.md</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F7" value="a" checked><span class="id">F7a</span><b>Now</b><span class="t">border + bg + badge, all three for "docked", nothing for "producing"</span></label>
+  <div class="screen"><div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F7" value="b"><span class="id">F7b</span><b>Drop the badge, surface the rate instead</b><span class="t">border+bg alone still reads as docked; the freed line shows the live production rate</span></label>
+  <div class="screen"><div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="mono badge-cyan">4.2/s</div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F7" value="c"><span class="id">F7c</span><b>Leave all three signals</b><span class="t">redundant, but changes nothing else — explicitly the weakest option here</span></label>
+  <div class="screen"><div class="planet-chip docked"><div style="font-size:20px">🛰️</div><div>Drone</div><div class="badge-cyan">🚀 docked</div></div></div>
+</div>
+<textarea class="note" name="note-F7" rows="1" placeholder="Anything to add about F7? (optional)"></textarea>
+
+<div id="bar"><span class="sum" id="sum"></span><button id="send" type="button">Send my picks</button></div>
+</div>
+
+<script>
+(function () {
+  var title = document.title.replace(/ — UI\/UX review$/, "");
+  function text() {
+    var picks = [], notes = [];
+    document.querySelectorAll("input[type=radio]:checked").forEach(function (r) { picks.push(r.name + r.value); });
+    document.querySelectorAll("textarea.note").forEach(function (t) {
+      if (t.value.trim()) notes.push(t.name.replace("note-", "") + ": " + t.value.trim());
+    });
+    return "UI review picks for " + title + ": " + picks.join(", ") + (notes.length ? "\nNotes:\n" + notes.join("\n") : "");
+  }
+  function refresh() { document.getElementById("sum").textContent = text().split("\n")[0]; }
+  document.addEventListener("change", refresh);
+  document.addEventListener("input", refresh);
+  document.getElementById("send").addEventListener("click", function () {
+    var t = text(), btn = this;
+    if (typeof sendPrompt === "function") { sendPrompt(t); btn.textContent = "Sent"; return; }
+    function done() { btn.textContent = "Copied: paste it in the chat"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select and copy the line on the left"; }
+      document.body.removeChild(a);
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
