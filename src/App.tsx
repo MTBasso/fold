@@ -6,6 +6,7 @@ import { nextUnitCostFor, useFoldStore } from "./store";
 import { collectActiveEffects, effectiveUnitYield } from "./sim/economy";
 import { Sidebar } from "./ui/Sidebar";
 import { GeneratorCard } from "./ui/GeneratorCard";
+import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
 import { FoldOverlay } from "./ui/FoldOverlay";
 import { isTierUnlocked } from "./ui/tierFlavor";
@@ -50,6 +51,7 @@ export default function App() {
     startEngine,
     stopEngine,
     buyModule,
+    dock,
     buyUpgrade,
     buyMetaUpgrade,
     fold,
@@ -80,11 +82,10 @@ export default function App() {
   }
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
-  const ratePerSecond = run.modulesOwned.reduce((sum, owned, i) => {
-    const tier = SECTOR_ALPHA_TIERS[i];
-    if (!tier) return sum;
-    return sum + owned * effectiveUnitYield(i + 1, tier.unitYield, activeEffects);
-  }, 0);
+  const dockedTier = SECTOR_ALPHA_TIERS[run.dockedTierNumber - 1];
+  const ratePerSecond = dockedTier
+    ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) * effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects)
+    : 0;
 
   const handleSelectTier = (tierNumber: number) => {
     document.getElementById(`tier-card-${tierNumber}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -111,11 +112,13 @@ export default function App() {
       <div style={styles.body}>
         <Sidebar modulesOwned={run.modulesOwned} onSelectTier={handleSelectTier} />
         <div style={styles.main}>
+          <PlanetMap dockedTierNumber={run.dockedTierNumber} highestPlanetUnlocked={run.highestPlanetUnlocked} onDock={dock} />
           <div style={styles.cards}>
             {SECTOR_ALPHA_TIERS.map((tier, i) => {
               const tierNumber = i + 1;
               if (!isTierUnlocked(tierNumber, run.modulesOwned)) return null;
 
+              const isDocked = tierNumber === run.dockedTierNumber;
               const owned = run.modulesOwned[i] ?? 0;
               const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
               const contribution = owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
@@ -131,6 +134,7 @@ export default function App() {
                     contribution={contribution}
                     cycleProgress={cycleProgress}
                     cycleLengthTicks={tier.cycleLengthTicks}
+                    isDocked={isDocked}
                     affordable={run.credits >= nextCost}
                     onBuy={() => buyModule(tierNumber)}
                     upgrade={upgrade}
