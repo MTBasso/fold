@@ -36,7 +36,7 @@ export function advanceTicks(run: RunSaveState, activeEffects: readonly UpgradeE
     return { run, result: { creditsEarned: 0, elapsedTicks: 0 } };
   }
 
-  const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks);
+  const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks, run.dockedTierNumber);
 
   return {
     run: {
