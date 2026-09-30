@@ -42,7 +42,7 @@ grilling round that followed:
     frozen — distinct from the flicker it replaces since it never resets or snaps.
 
 ## Status
-1. Idle row: click-to-arm, hover/focus, empty track: not started
+1. Idle row: click-to-arm, hover/focus, empty track: built on ui/idle-row-click-to-arm
 2. Automated bar: magenta fill, fast-cycle stripe, badge-on-bar: not started
 
 ## Steps
