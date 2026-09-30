@@ -73,7 +73,7 @@ export function effectivePlanetMultiplier(tierConfig: Pick<TierConfig, "producti
 }
 
 /** True once a Tier's `autoProduce` Upgrade (F3b) is owned — bypasses armedTiers entirely in the gating below. */
-function hasAutoProduce(tierNumber: number, activeEffects: readonly UpgradeEffect[]): boolean {
+export function hasAutoProduce(tierNumber: number, activeEffects: readonly UpgradeEffect[]): boolean {
   return activeEffects.some((effect) => effect.kind === "autoProduce" && effect.tierScope === tierNumber);
 }
 
