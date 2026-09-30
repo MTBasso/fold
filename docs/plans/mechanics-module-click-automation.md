@@ -66,7 +66,7 @@ separate step since they're inseparable from the armed-state mechanic itself:
 
 ## Status
 
-1. Sim: armed state + click-to-produce gating: built on `mechanics/step-1-armed-click`
+1. Sim: armed state + click-to-produce gating: merged
 2. Sim: automation effect + Planet resources: not started
 3. UI: Planet identity + click/arm affordance: not started
 4. Pacing retune pass: not started
