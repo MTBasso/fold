@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { UPGRADE_ROSTER } from "../sim/data";
 import { canPurchaseUpgrade } from "../sim/upgrades";
 import type { RunSaveState } from "../sim/types";
-import { TIER_ICONS } from "./tierFlavor";
+import { fmt } from "./format";
+import { isTierUnlocked, TIER_ICONS, TIER_NAMES } from "./tierFlavor";
 import { UPGRADE_FLAVOR } from "./upgradeFlavor";
 
 const styles = {
@@ -10,16 +12,22 @@ const styles = {
     flexShrink: 0,
     background: "var(--panel-alt)",
     borderRight: "1px solid var(--border)",
-    padding: "12px 0",
-    overflowY: "auto" as const,
+    display: "flex",
+    flexDirection: "column" as const,
   },
-  sectorLabel: {
-    padding: "0 14px 10px",
-    fontSize: 11,
-    color: "var(--text-dim)",
-    textTransform: "uppercase" as const,
-    letterSpacing: "0.08em",
-  },
+  tabs: { display: "flex", borderBottom: "1px solid var(--border)" },
+  tab: (active: boolean) => ({
+    flex: 1,
+    padding: "10px 0",
+    textAlign: "center" as const,
+    fontSize: 12,
+    fontWeight: 600,
+    color: active ? "var(--text)" : "var(--text-dim)",
+    background: active ? "var(--panel)" : "transparent",
+    borderBottom: active ? "2px solid var(--cyan)" : "2px solid transparent",
+    cursor: "pointer",
+  }),
+  list: { overflowY: "auto" as const, padding: "12px 0" },
   row: {
     padding: "10px 14px",
     display: "flex",
@@ -42,7 +50,20 @@ const styles = {
   },
   name: { fontSize: 13, fontWeight: 600, color: "var(--text)" },
   description: { fontSize: 11, color: "var(--text-dim)" },
+  detailRow: { display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-dim)" },
+  cycleTrack: { height: 4, borderRadius: 2, background: "var(--panel)", overflow: "hidden" as const },
+  cycleFill: { height: "100%", background: "var(--cyan)", transition: "width 150ms linear" },
+  idle: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
   buy: {
+    background: "var(--cyan)",
+    color: "#04211c",
+    border: "none",
+    borderRadius: 6,
+    padding: "6px 8px",
+    fontWeight: 600,
+    fontSize: 12,
+  },
+  buyMagenta: {
     background: "none",
     border: "1px solid var(--magenta)",
     color: "var(--magenta)",
@@ -50,52 +71,117 @@ const styles = {
     padding: "4px 8px",
     fontSize: 11,
   },
-  buyDisabled: { borderColor: "var(--border)", color: "var(--text-dim)" },
+  buyDisabled: { background: "var(--panel)", color: "var(--text-dim)" },
+  buyDisabledMagenta: { borderColor: "var(--border)", color: "var(--text-dim)" },
   owned: { fontSize: 11, color: "var(--cyan)" },
   locked: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
 };
 
+export interface ModuleRow {
+  tierNumber: number;
+  owned: number;
+  nextCost: number;
+  contribution: number;
+  cycleProgress: number;
+  cycleLengthTicks: number;
+  isDocked: boolean;
+  affordable: boolean;
+}
+
 interface SidebarProps {
   run: RunSaveState;
+  moduleRows: readonly ModuleRow[];
+  onBuyModule: (tierNumber: number) => void;
   onBuyUpgrade: (upgradeId: string) => void;
 }
 
-export function Sidebar({ run, onBuyUpgrade }: SidebarProps) {
+export function Sidebar({ run, moduleRows, onBuyModule, onBuyUpgrade }: SidebarProps) {
+  const [tab, setTab] = useState<"modules" | "upgrades">("modules");
+
   return (
     <div style={styles.sidebar}>
-      <div style={styles.sectorLabel}>Mothership Upgrades</div>
-      {UPGRADE_ROSTER.map((upgrade) => {
-        const flavor = UPGRADE_FLAVOR[upgrade.id];
-        const owned = run.upgradesOwned.includes(upgrade.id);
-        const error = canPurchaseUpgrade(run, upgrade.id);
-        const buyable = !owned && error === null;
-        const locked = !owned && error === "locked";
-        const effect = upgrade.effect;
-        const icon = effect.kind !== "startingCredits" && effect.tierScope !== "all" ? TIER_ICONS[effect.tierScope - 1] : "🛠️";
+      <div style={styles.tabs}>
+        <div style={styles.tab(tab === "modules")} onClick={() => setTab("modules")}>
+          Modules
+        </div>
+        <div style={styles.tab(tab === "upgrades")} onClick={() => setTab("upgrades")}>
+          Upgrades
+        </div>
+      </div>
+      <div style={styles.list}>
+        {tab === "modules"
+          ? moduleRows.map((row) => {
+              const i = row.tierNumber - 1;
+              if (!isTierUnlocked(row.tierNumber, run.modulesOwned)) return null;
+              return (
+                <div key={row.tierNumber} style={styles.row}>
+                  <div style={styles.head}>
+                    <div style={styles.icon}>{TIER_ICONS[i]}</div>
+                    <div style={styles.name}>{TIER_NAMES[i]}</div>
+                  </div>
+                  <div className="mono" style={styles.detailRow}>
+                    <span>Owned</span>
+                    <span>{row.owned}</span>
+                  </div>
+                  <div className="mono" style={styles.detailRow}>
+                    <span>Next unit</span>
+                    <span>{fmt(row.nextCost)} CR</span>
+                  </div>
+                  <div className="mono rate-figure" style={styles.detailRow}>
+                    <span>Contribution</span>
+                    <span>{fmt(row.isDocked ? row.contribution : 0)}/s</span>
+                  </div>
+                  {row.owned > 0 &&
+                    (row.isDocked ? (
+                      <div style={styles.cycleTrack}>
+                        <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
+                      </div>
+                    ) : (
+                      <div style={styles.idle}>idle — Dock here to produce</div>
+                    ))}
+                  <button
+                    style={row.affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }}
+                    disabled={!row.affordable}
+                    onClick={() => onBuyModule(row.tierNumber)}
+                  >
+                    Buy for {fmt(row.nextCost)}
+                  </button>
+                </div>
+              );
+            })
+          : UPGRADE_ROSTER.map((upgrade) => {
+              const flavor = UPGRADE_FLAVOR[upgrade.id];
+              const owned = run.upgradesOwned.includes(upgrade.id);
+              const error = canPurchaseUpgrade(run, upgrade.id);
+              const buyable = !owned && error === null;
+              const locked = !owned && error === "locked";
+              const effect = upgrade.effect;
+              const icon = effect.kind !== "startingCredits" && effect.tierScope !== "all" ? TIER_ICONS[effect.tierScope - 1] : "🛠️";
 
-        return (
-          <div key={upgrade.id} style={styles.row}>
-            <div style={styles.head}>
-              <div style={styles.icon}>{icon}</div>
-              <div style={styles.name}>{flavor?.name ?? upgrade.id}</div>
-            </div>
-            <div style={styles.description}>{flavor?.description}</div>
-            {owned ? (
-              <span style={styles.owned}>installed</span>
-            ) : locked ? (
-              <span style={styles.locked}>locked</span>
-            ) : (
-              <button
-                style={buyable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }}
-                disabled={!buyable}
-                onClick={() => onBuyUpgrade(upgrade.id)}
-              >
-                Install for {upgrade.costCredits} CR
-              </button>
-            )}
-          </div>
-        );
-      })}
+              return (
+                <div key={upgrade.id} style={styles.row}>
+                  <div style={styles.head}>
+                    <div style={styles.icon}>{icon}</div>
+                    <div style={styles.name}>{flavor?.name ?? upgrade.id}</div>
+                  </div>
+                  <div style={styles.description}>{flavor?.description}</div>
+                  {owned ? (
+                    <span style={styles.owned}>installed</span>
+                  ) : locked ? (
+                    <span style={styles.locked}>locked</span>
+                  ) : (
+                    <button
+                      style={buyable ? styles.buyMagenta : { ...styles.buyMagenta, ...styles.buyDisabledMagenta }}
+                      disabled={!buyable}
+                      onClick={() => onBuyUpgrade(upgrade.id)}
+                    >
+                      Install for {upgrade.costCredits} CR
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+      </div>
     </div>
   );
 }
