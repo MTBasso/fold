@@ -110,7 +110,12 @@ export default function App() {
       <div style={styles.body}>
         <Sidebar modulesOwned={run.modulesOwned} onSelectTier={handleSelectTier} />
         <div style={styles.main}>
-          <PlanetMap dockedTierNumber={run.dockedTierNumber} highestPlanetUnlocked={run.highestPlanetUnlocked} onDock={dock} />
+          <PlanetMap
+            dockedTierNumber={run.dockedTierNumber}
+            highestPlanetUnlocked={run.highestPlanetUnlocked}
+            dockedRatePerSecond={ratePerSecond}
+            onDock={dock}
+          />
           <div style={styles.cards}>
             {SECTOR_ALPHA_TIERS.map((tier, i) => {
               const tierNumber = i + 1;
