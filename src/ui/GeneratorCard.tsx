@@ -46,6 +46,17 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     fontSize: 12,
   },
+  cycleTrack: {
+    height: 4,
+    borderRadius: 2,
+    background: "var(--panel-alt)",
+    overflow: "hidden",
+  },
+  cycleFill: {
+    height: "100%",
+    background: "var(--cyan)",
+    transition: "width 150ms linear",
+  },
   upgradeBuy: {
     background: "none",
     border: "1px solid var(--magenta)",
@@ -61,6 +72,10 @@ interface GeneratorCardProps {
   owned: number;
   nextCost: number;
   contribution: number;
+  /** This Tier's production-cycle progress, 0 (just started) to 1 (about to pay out). */
+  cycleProgress: number;
+  /** This Tier's production-cycle length in Ticks (seconds), for the "Xs" label. */
+  cycleLengthTicks: number;
   affordable: boolean;
   onBuy: () => void;
   upgrade?: UpgradeConfig | undefined;
@@ -74,6 +89,8 @@ export function GeneratorCard({
   owned,
   nextCost,
   contribution,
+  cycleProgress,
+  cycleLengthTicks,
   affordable,
   onBuy,
   upgrade,
@@ -99,6 +116,17 @@ export function GeneratorCard({
         <span>Contribution</span>
         <span className="mono rate-figure">{fmt(contribution)}/s</span>
       </div>
+      {owned > 0 && (
+        <>
+          <div style={styles.cycleTrack}>
+            <div style={{ ...styles.cycleFill, width: `${Math.min(1, cycleProgress) * 100}%` }} />
+          </div>
+          <div style={styles.detailRow}>
+            <span>Cycle</span>
+            <span className="mono">{cycleLengthTicks}s</span>
+          </div>
+        </>
+      )}
       <button style={affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }} disabled={!affordable} onClick={onBuy}>
         Buy for {fmt(nextCost)}
       </button>

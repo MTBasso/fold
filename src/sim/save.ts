@@ -18,6 +18,7 @@ export function createDefaultRunState(nowMs: number, metaUpgradesOwned: readonly
     credits: STARTING_CREDITS + bonus,
     lifetimeCreditsThisRun: 0,
     generatorsOwned: [0, 0, 0, 0, 0, 0],
+    cycleProgressTicks: [0, 0, 0, 0, 0, 0],
     upgradesOwned: [],
     lastTickAtMs: nowMs,
   };
@@ -45,14 +46,24 @@ export interface UnknownSaveEnvelope {
 /**
  * Migration slot. A save whose version doesn't match SAVE_VERSION must go through
  * here rather than being silently treated as current-version data (ticket 09).
- * No transform exists yet — there's only ever been version 1 — so any mismatch is
- * an unhandled version for now. Add a `case N:` per new version once one exists.
+ * Each case transforms from exactly that version to the next; a save more than one
+ * version behind falls through them in order until it reaches SAVE_VERSION.
  */
 export function migrateEnvelope(raw: UnknownSaveEnvelope): SaveEnvelope {
   if (raw.version === SAVE_VERSION) {
     return raw as SaveEnvelope;
   }
   switch (raw.version) {
+    case 1: {
+      // v1 -> v2: RunSaveState gained cycleProgressTicks. A v1 save has no
+      // in-flight cycle progress to preserve — every Tier defaults to 0.
+      const run = raw.run as Omit<RunSaveState, "cycleProgressTicks">;
+      return migrateEnvelope({
+        version: 2,
+        run: { ...run, cycleProgressTicks: [0, 0, 0, 0, 0, 0] },
+        meta: raw.meta,
+      });
+    }
     default:
       throw new Error(`No migration path from save version ${raw.version} to ${SAVE_VERSION}`);
   }

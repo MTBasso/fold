@@ -119,6 +119,7 @@ export default function App() {
               const owned = run.generatorsOwned[i] ?? 0;
               const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
               const contribution = owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
+              const cycleProgress = (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks;
               const upgrade = UPGRADE_ROSTER.find((u) => u.effect.kind !== "startingCredits" && u.effect.tierScope === tierNumber);
 
               return (
@@ -128,6 +129,8 @@ export default function App() {
                     owned={owned}
                     nextCost={nextCost}
                     contribution={contribution}
+                    cycleProgress={cycleProgress}
+                    cycleLengthTicks={tier.cycleLengthTicks}
                     affordable={run.credits >= nextCost}
                     onBuy={() => buyGenerator(tierNumber)}
                     upgrade={upgrade}

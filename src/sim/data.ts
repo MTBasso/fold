@@ -11,15 +11,20 @@ export const FOLD_K = 18_500;
 // A 0-Shard Fold is pure downside; Folding is disabled below this payout — spec.md §4.
 export const MIN_SHARDS_TO_FOLD = 1;
 
-export const SAVE_VERSION = 1;
+// v2 adds RunSaveState.cycleProgressTicks (see save.ts's migrateEnvelope for the
+// v1 -> v2 transform: older saves default every Tier's cycle progress to 0).
+export const SAVE_VERSION = 2;
 
+// cycleLengthTicks is a placeholder pending the dedicated tuning ticket (wayfinder
+// map #1's "Not yet specified" — the model itself is settled by ticket #2, the
+// actual per-Tier seconds are not).
 export const SECTOR_ALPHA_TIERS: readonly TierConfig[] = [
-  { baseCost: 10, unitYield: 0.25 }, // retuned from 0.5 — see spec.md §11
-  { baseCost: 80, unitYield: 3 },
-  { baseCost: 640, unitYield: 18 },
-  { baseCost: 5_120, unitYield: 108 },
-  { baseCost: 40_960, unitYield: 648 },
-  { baseCost: 327_680, unitYield: 3_888 }, // ⚠ hand-tune target — spec §11
+  { baseCost: 10, unitYield: 0.25, cycleLengthTicks: 1 }, // retuned from 0.5 — see spec.md §11
+  { baseCost: 80, unitYield: 3, cycleLengthTicks: 2 },
+  { baseCost: 640, unitYield: 18, cycleLengthTicks: 4 },
+  { baseCost: 5_120, unitYield: 108, cycleLengthTicks: 6 },
+  { baseCost: 40_960, unitYield: 648, cycleLengthTicks: 10 },
+  { baseCost: 327_680, unitYield: 3_888, cycleLengthTicks: 15 }, // ⚠ hand-tune target — spec §11
 ];
 
 // tierScope is 1-indexed (Tier 1 through Tier 6), matching spec §3's own notation —

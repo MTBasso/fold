@@ -1,24 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { computeOfflineProgress, creditsPerTick, OFFLINE_PROGRESS_CAP_MS, TICK_MS } from "./offlineProgress";
-import { collectActiveEffects } from "./economy";
+import { computeOfflineProgress, OFFLINE_PROGRESS_CAP_MS, TICK_MS } from "./offlineProgress";
+import { advanceCycles, collectActiveEffects } from "./economy";
 import type { RunSaveState, UpgradeEffect } from "./types";
+
+const ZERO_PROGRESS: RunSaveState["cycleProgressTicks"] = [0, 0, 0, 0, 0, 0];
 
 /**
  * Naive Tick-by-Tick replay, existing only in this test file — production code
  * never ships this (spec §6 locks the closed-form calc precisely to avoid it).
  * Its only job is to prove the closed-form shortcut is mathematically equivalent:
  * testing the closed-form in isolation can't catch a derivation bug, only a
- * replay comparison can (ticket 09).
+ * replay comparison can (ticket 09). Cycle-aware: replays advanceCycles one Tick
+ * at a time, same as the live engine would, so it also catches a cycle-accounting
+ * drift between offline and live Ticks, not just a total-Credits drift.
  */
-function naiveReplay(generatorsOwned: RunSaveState["generatorsOwned"], activeEffects: readonly UpgradeEffect[], elapsedMs: number): number {
+function naiveReplay(
+  generatorsOwned: RunSaveState["generatorsOwned"],
+  cycleProgressTicks: RunSaveState["cycleProgressTicks"],
+  activeEffects: readonly UpgradeEffect[],
+  elapsedMs: number,
+): { creditsEarned: number; cycleProgressTicks: RunSaveState["cycleProgressTicks"] } {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const ticks = Math.floor(cappedElapsedMs / TICK_MS);
-  const perTick = creditsPerTick(generatorsOwned, activeEffects);
   let credits = 0;
+  let progress = cycleProgressTicks;
   for (let t = 0; t < ticks; t++) {
-    credits += perTick;
+    const step = advanceCycles(generatorsOwned, progress, activeEffects, 1);
+    credits += step.creditsEarned;
+    progress = step.cycleProgressTicks;
   }
-  return credits;
+  return { creditsEarned: credits, cycleProgressTicks: progress };
 }
 
 const OWNED: RunSaveState["generatorsOwned"] = [12, 6, 3, 1, 0, 0];
@@ -32,18 +43,33 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     ["a sub-Tick duration (500ms)", 500],
     ["zero elapsed time", 0],
   ])("matches the replay for %s", (_label, elapsedMs) => {
-    const closedForm = computeOfflineProgress(OWNED, EFFECTS, elapsedMs);
-    const replayed = naiveReplay(OWNED, EFFECTS, elapsedMs);
+    const closedForm = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs);
+    const replayed = naiveReplay(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs);
 
     // Precision 4 (not the default 2): tight enough to catch a derivation bug,
     // loose enough to absorb float drift from summing ~28,800 ticks individually
     // in the replay (the closed-form multiplies once and doesn't accumulate it).
-    expect(closedForm.creditsEarned).toBeCloseTo(replayed, 4);
+    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 4);
+    expect(closedForm.cycleProgressTicks).toEqual(replayed.cycleProgressTicks);
+  });
+
+  it("matches the replay starting from mid-cycle progress, not just zero", () => {
+    // Regression case for the double-payout bug: a Tier already partway through
+    // its cycle when the offline span starts must not have that progress paid
+    // out twice (once implicitly here, once again on the next live Tick).
+    const midProgress: RunSaveState["cycleProgressTicks"] = [0, 1, 2, 0, 0, 0];
+    const elapsedMs = 37 * TICK_MS;
+
+    const closedForm = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs);
+    const replayed = naiveReplay(OWNED, midProgress, EFFECTS, elapsedMs);
+
+    expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 4);
+    expect(closedForm.cycleProgressTicks).toEqual(replayed.cycleProgressTicks);
   });
 
   it("caps elapsed Ticks at the 8h boundary, not beyond", () => {
-    const atCap = computeOfflineProgress(OWNED, EFFECTS, OFFLINE_PROGRESS_CAP_MS);
-    const pastCap = computeOfflineProgress(OWNED, EFFECTS, OFFLINE_PROGRESS_CAP_MS + 60 * 60 * 1_000);
+    const atCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS);
+    const pastCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS + 60 * 60 * 1_000);
 
     expect(pastCap.creditsEarned).toBe(atCap.creditsEarned);
     expect(pastCap.elapsedTicks).toBe(atCap.elapsedTicks);

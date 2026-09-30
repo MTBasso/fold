@@ -1,48 +1,106 @@
 import { describe, expect, it } from "vitest";
 import { advanceTicks } from "./tickEngine";
-import { creditsPerTick, TICK_MS } from "./offlineProgress";
+import { applyOfflineProgress, TICK_MS } from "./offlineProgress";
 import { createDefaultRunState } from "./save";
 import { collectActiveEffects } from "./economy";
+import { SECTOR_ALPHA_TIERS } from "./data";
 
-const OWNED_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
+// Tier 1's cycleLengthTicks is 1 (see data.ts), so it pays out every single Tick —
+// the simplest case, equivalent to the old continuous-payout behavior.
+const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
-  run.generatorsOwned = [10, 5, 2, 0, 0, 0];
+  run.generatorsOwned = [10, 0, 0, 0, 0, 0];
+  return run;
+};
+
+// Tier 2's cycleLengthTicks is 2 — needs two Ticks to complete one cycle.
+const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
+  const run = createDefaultRunState(0);
+  run.generatorsOwned = [0, 5, 0, 0, 0, 0];
   return run;
 };
 
 describe("advanceTicks", () => {
   it("does nothing for less than one whole Tick", () => {
-    const run = OWNED_ONLY_RUN();
+    const run = TIER1_ONLY_RUN();
     const { run: result, result: tickResult } = advanceTicks(run, [], TICK_MS - 1);
     expect(tickResult.elapsedTicks).toBe(0);
     expect(tickResult.creditsEarned).toBe(0);
     expect(result).toBe(run); // same reference — no-op, not just an equal copy
   });
 
-  it("advances exactly one Tick's worth of Credits after 1 second", () => {
-    const run = OWNED_ONLY_RUN();
-    const perTick = creditsPerTick(run.generatorsOwned, []);
+  it("pays out a Tier whose cycle completes exactly on this Tick", () => {
+    const run = TIER1_ONLY_RUN();
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
+    const expectedPayout = run.generatorsOwned[0] * tier1.unitYield * tier1.cycleLengthTicks;
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
 
     expect(tickResult.elapsedTicks).toBe(1);
-    expect(result.credits).toBeCloseTo(run.credits + perTick, 10);
-    expect(result.lifetimeCreditsThisRun).toBeCloseTo(perTick, 10);
+    expect(result.credits).toBeCloseTo(run.credits + expectedPayout, 10);
+    expect(result.lifetimeCreditsThisRun).toBeCloseTo(expectedPayout, 10);
     expect(result.lastTickAtMs).toBe(run.lastTickAtMs + TICK_MS);
+    expect(result.cycleProgressTicks[0]).toBe(0); // cycle completed, progress resets
   });
 
-  it("advances multiple whole Ticks in one call", () => {
-    const run = OWNED_ONLY_RUN();
-    const perTick = creditsPerTick(run.generatorsOwned, []);
+  it("carries cycle progress forward without paying out until the cycle completes", () => {
+    const run = TIER2_ONLY_RUN();
 
-    const { result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
+
+    expect(tickResult.creditsEarned).toBe(0);
+    expect(result.credits).toBe(run.credits);
+    expect(result.cycleProgressTicks[1]).toBe(1); // 1 of 2 Ticks into the cycle
+  });
+
+  it("pays out once accumulated progress crosses the cycle length", () => {
+    const run = TIER2_ONLY_RUN();
+    const tier2 = SECTOR_ALPHA_TIERS[1]!;
+    const expectedPayout = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+
+    const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
+    const second = advanceTicks(first.run, [], run.lastTickAtMs + 2 * TICK_MS);
+
+    expect(first.result.creditsEarned).toBe(0);
+    expect(second.result.creditsEarned).toBeCloseTo(expectedPayout, 10);
+    expect(second.run.credits).toBeCloseTo(run.credits + expectedPayout, 10);
+    expect(second.run.cycleProgressTicks[1]).toBe(0);
+  });
+
+  it("pays out multiple completed cycles in one call spanning several Ticks", () => {
+    const run = TIER2_ONLY_RUN();
+    const tier2 = SECTOR_ALPHA_TIERS[1]!;
+    const payoutPerCycle = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+
+    // 5 elapsed Ticks over a 2-Tick cycle: 2 full cycles complete, 1 Tick carries forward.
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
 
     expect(tickResult.elapsedTicks).toBe(5);
-    expect(tickResult.creditsEarned).toBeCloseTo(perTick * 5, 10);
+    expect(tickResult.creditsEarned).toBeCloseTo(payoutPerCycle * 2, 10);
+    expect(result.cycleProgressTicks[1]).toBe(1);
+  });
+
+  it("reads owned count at completion time, so buying mid-cycle boosts the in-flight payout", () => {
+    const run = TIER2_ONLY_RUN();
+    const tier2 = SECTOR_ALPHA_TIERS[1]!;
+
+    const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS); // 1 of 2 Ticks in
+    const boosted = { ...first.run, generatorsOwned: [0, 20, 0, 0, 0, 0] as typeof run.generatorsOwned };
+    const second = advanceTicks(boosted, [], run.lastTickAtMs + 2 * TICK_MS); // cycle completes
+
+    const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks;
+    expect(second.result.creditsEarned).toBeCloseTo(expectedPayout, 10);
+  });
+
+  it("skips an unowned Tier without accumulating cycle progress", () => {
+    const run = createDefaultRunState(0); // all Tiers unowned
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 10 * TICK_MS);
+    expect(tickResult.creditsEarned).toBe(0);
+    expect(result.cycleProgressTicks).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it("carries a sub-Tick remainder forward instead of dropping it", () => {
-    const run = OWNED_ONLY_RUN();
+    const run = TIER1_ONLY_RUN();
 
     // Called every 400ms — no individual call crosses a full second, but three of
     // them together do (1200ms), so exactly 1 Tick should land, not 0.
@@ -55,22 +113,44 @@ describe("advanceTicks", () => {
     expect(third.result.elapsedTicks).toBe(1);
   });
 
-  it("applies active Upgrade/Meta-Upgrade effects the same way offline progress does", () => {
-    const run = OWNED_ONLY_RUN();
-    run.generatorsOwned[0] = 10;
+  it("applies active Upgrade/Meta-Upgrade effects to cycle payouts", () => {
+    const run = TIER1_ONLY_RUN();
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
     const effects = collectActiveEffects(["tier1-yield"], ["meta-yield-all"]);
-    const perTick = creditsPerTick(run.generatorsOwned, effects);
+    const boostedYield = tier1.unitYield * 1.5 * 1.1; // tier1-yield (1.5x) * meta-yield-all (1.1x)
+    const expectedPayout = run.generatorsOwned[0] * boostedYield * tier1.cycleLengthTicks;
 
     const { result } = advanceTicks(run, effects, run.lastTickAtMs + TICK_MS);
 
-    expect(result.creditsEarned).toBeCloseTo(perTick, 10);
+    expect(result.creditsEarned).toBeCloseTo(expectedPayout, 10);
   });
 
   it("never advances lastTickAtMs to `nowMs` directly — only by whole Ticks", () => {
-    const run = OWNED_ONLY_RUN();
+    const run = TIER1_ONLY_RUN();
     const nowMs = run.lastTickAtMs + 2_500; // 2.5 Ticks
     const { run: result } = advanceTicks(run, [], nowMs);
     expect(result.lastTickAtMs).toBe(run.lastTickAtMs + 2_000);
     expect(result.lastTickAtMs).not.toBe(nowMs);
+  });
+
+  it("does not re-pay a cycle that was already covered by offline progress (regression)", () => {
+    // Reproduces the double-payout bug: a Tier mid-cycle when the player goes
+    // offline must not have that same partial cycle completed again on the next
+    // live Tick after they return.
+    const run = TIER2_ONLY_RUN();
+    const tier2 = SECTOR_ALPHA_TIERS[1]!;
+    const midCycle = advanceTicks(run, [], run.lastTickAtMs + TICK_MS); // cycleProgressTicks[1] = 1
+    expect(midCycle.run.cycleProgressTicks[1]).toBe(1);
+
+    // 1 more Tick passes while "offline" — exactly completes the in-flight cycle
+    // (1 of 2 Ticks already in, + 1 more = the full 2-Tick cycle, 0 remainder).
+    const offline = applyOfflineProgress(midCycle.run, [], midCycle.run.lastTickAtMs + TICK_MS);
+    const expectedOfflinePayout = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    expect(offline.result.creditsEarned).toBeCloseTo(expectedOfflinePayout, 10);
+
+    // One more live Tick immediately after: nothing new has accumulated, so this
+    // must earn 0, not another full cycle's payout.
+    const nextLiveTick = advanceTicks(offline.run, [], offline.run.lastTickAtMs + TICK_MS);
+    expect(nextLiveTick.result.creditsEarned).toBe(0);
   });
 });

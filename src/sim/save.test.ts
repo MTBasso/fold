@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultMetaState, createDefaultRunState, createSaveEnvelope, migrateEnvelope } from "./save";
 import { SAVE_VERSION } from "./data";
-import type { SaveEnvelope } from "./types";
+import type { RunSaveState, SaveEnvelope } from "./types";
 
 function roundTrip(envelope: SaveEnvelope): SaveEnvelope {
   return JSON.parse(JSON.stringify(envelope));
@@ -40,18 +40,29 @@ describe("save round-trip", () => {
   });
 });
 
-// Structural migration test only, per spec.md §10: a real transform-correctness
-// test can't exist until a second schema version does. This just proves an
-// unrecognized/older version routes into the migration slot instead of silently
-// loading as current-version data.
 describe("migrateEnvelope", () => {
   it("passes a current-version envelope through unchanged", () => {
     const envelope = createSaveEnvelope(createDefaultRunState(0), createDefaultMetaState());
     expect(migrateEnvelope(envelope)).toEqual(envelope);
   });
 
-  it("does not silently accept an older/unrecognized version as current-version data", () => {
-    const staleEnvelope = { version: SAVE_VERSION - 1, run: {}, meta: {} };
+  // Real transform-correctness test, per spec.md §10 ("waits until a version 2
+  // schema exists" — it now does: v2 added RunSaveState.cycleProgressTicks).
+  it("migrates a v1 save (no cycleProgressTicks) to current, defaulting every Tier to 0 progress", () => {
+    const { cycleProgressTicks, ...v1Run } = createDefaultRunState(1_000);
+    v1Run.generatorsOwned = [12, 6, 3, 1, 0, 0];
+    const v1Envelope = { version: 1, run: v1Run, meta: createDefaultMetaState() };
+
+    const migrated = migrateEnvelope(v1Envelope);
+
+    expect(migrated.version).toBe(SAVE_VERSION);
+    expect((migrated.run as RunSaveState).cycleProgressTicks).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(migrated.run).toMatchObject(v1Run);
+    void cycleProgressTicks; // unused — only destructured to omit it from v1Run
+  });
+
+  it("does not silently accept an unrecognized version as current-version data", () => {
+    const staleEnvelope = { version: 0, run: {}, meta: {} };
     expect(() => migrateEnvelope(staleEnvelope)).toThrow(/no migration path/i);
   });
 

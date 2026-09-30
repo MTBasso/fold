@@ -4,6 +4,13 @@
 export interface TierConfig {
   baseCost: number;
   unitYield: number;
+  /**
+   * Production cycle length, in whole Ticks. A Tier's owned units share a single
+   * cycle (lockstep, not per-unit); on completion the payout is
+   * `owned * effectiveUnitYield * cycleLengthTicks` — chunked, not extra, Credits —
+   * see ticket #2's resolution on the wayfinder map (#1).
+   */
+  cycleLengthTicks: number;
 }
 
 export type UpgradeEffect =
@@ -28,6 +35,8 @@ export interface RunSaveState {
   credits: number;
   lifetimeCreditsThisRun: number; // feeds the Fold formula
   generatorsOwned: [number, number, number, number, number, number]; // indexed by Tier
+  /** Elapsed Ticks within each Tier's current production cycle — one shared bar per Tier. */
+  cycleProgressTicks: [number, number, number, number, number, number];
   upgradesOwned: string[]; // Upgrade ids purchased this Run
   lastTickAtMs: number; // epoch ms, for offline-progress calc on load
 }

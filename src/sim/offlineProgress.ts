@@ -1,10 +1,10 @@
 // Offline progress: a single closed-form calculation on load, never a Tick-by-Tick
-// replay — see spec.md §6. No formula changes while the player is away, so summing
-// each owned Generator's effective Yield once and multiplying by elapsed Ticks is
-// equivalent to replaying every Tick individually (verified by offlineProgress.test.ts).
+// replay — see spec.md §6. Uses the same per-Tier cycle accounting as the live Tick
+// engine (economy.ts:advanceCycles) so a returning player's in-flight cycle progress
+// carries forward correctly instead of going stale — verified against a cycle-aware
+// naive replay in offlineProgress.test.ts.
 
-import { effectiveUnitYield } from "./economy";
-import { SECTOR_ALPHA_TIERS } from "./data";
+import { advanceCycles } from "./economy";
 import type { RunSaveState, UpgradeEffect } from "./types";
 
 export const TICK_MS = 1_000;
@@ -17,43 +17,37 @@ export interface OfflineProgressResult {
   elapsedTicks: number;
   /** Elapsed time actually applied, in ms, after the 8h cap. */
   cappedElapsedMs: number;
-}
-
-/** Total Credits/Tick across all owned Generators, with every active effect applied. */
-export function creditsPerTick(generatorsOwned: RunSaveState["generatorsOwned"], activeEffects: readonly UpgradeEffect[]): number {
-  let total = 0;
-  for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
-    const tierNumber = i + 1;
-    const tierConfig = SECTOR_ALPHA_TIERS[i];
-    if (!tierConfig) continue;
-    total += (generatorsOwned[i] ?? 0) * effectiveUnitYield(tierNumber, tierConfig.unitYield, activeEffects);
-  }
-  return total;
+  /** Each Tier's production-cycle progress after the offline span, carried forward. */
+  cycleProgressTicks: RunSaveState["cycleProgressTicks"];
 }
 
 export function computeOfflineProgress(
   generatorsOwned: RunSaveState["generatorsOwned"],
+  cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedMs: number,
 ): OfflineProgressResult {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const elapsedTicks = Math.floor(cappedElapsedMs / TICK_MS);
+  const { creditsEarned, cycleProgressTicks: nextCycleProgressTicks } = advanceCycles(generatorsOwned, cycleProgressTicks, activeEffects, elapsedTicks);
   return {
-    creditsEarned: creditsPerTick(generatorsOwned, activeEffects) * elapsedTicks,
+    creditsEarned,
     elapsedTicks,
     cappedElapsedMs,
+    cycleProgressTicks: nextCycleProgressTicks,
   };
 }
 
 /** Applies offline progress to a loaded Run, per spec §6 — used once, on load. */
 export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly UpgradeEffect[], nowMs: number): { run: RunSaveState; result: OfflineProgressResult } {
   const elapsedMs = Math.max(0, nowMs - run.lastTickAtMs);
-  const result = computeOfflineProgress(run.generatorsOwned, activeEffects, elapsedMs);
+  const result = computeOfflineProgress(run.generatorsOwned, run.cycleProgressTicks, activeEffects, elapsedMs);
   return {
     run: {
       ...run,
       credits: run.credits + result.creditsEarned,
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + result.creditsEarned,
+      cycleProgressTicks: result.cycleProgressTicks,
       lastTickAtMs: nowMs,
     },
     result,
