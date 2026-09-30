@@ -68,7 +68,7 @@ separate step since they're inseparable from the armed-state mechanic itself:
 
 1. Sim: armed state + click-to-produce gating: merged
 2. Sim: automation effect + Planet resources: merged
-3. UI: Planet identity + click/arm affordance: not started
+3. UI: Planet identity + click/arm affordance: built on mechanics/step-3-ui-planet-click
 4. Pacing retune pass: not started
 
 ## Steps
