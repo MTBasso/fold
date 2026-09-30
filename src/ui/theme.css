@@ -62,3 +62,14 @@ button:disabled {
   color: var(--magenta);
   font-weight: 600;
 }
+
+.tier-row-idle {
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.tier-row-idle:hover,
+.tier-row-idle:focus-visible {
+  border-color: var(--cyan);
+  outline: none;
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { PLANET_RESOURCES, UPGRADE_ROSTER } from "../sim/data";
 import { canPurchaseUpgrade } from "../sim/upgrades";
 import type { RunSaveState } from "../sim/types";
@@ -54,6 +54,7 @@ const styles = {
   description: { fontSize: 11, color: "var(--text-dim)" },
   detailRow: { display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-dim)" },
   cycleTrack: { height: 4, borderRadius: 2, background: "var(--panel)", overflow: "hidden" as const },
+  cycleTrackIdle: { height: 4, borderRadius: 2, border: "1px solid var(--border)" },
   cycleFill: { height: "100%", background: "var(--cyan)", transition: "width 150ms linear" },
   buy: {
     background: "var(--cyan)",
@@ -73,16 +74,6 @@ const styles = {
     fontSize: 11,
   },
   buyDisabled: { background: "var(--panel)", color: "var(--text-dim)" },
-  arm: {
-    background: "none",
-    border: "1px solid var(--cyan)",
-    color: "var(--cyan)",
-    borderRadius: 6,
-    padding: "6px 8px",
-    fontWeight: 600,
-    fontSize: 12,
-  },
-  unarmed: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
   buyDisabledMagenta: { borderColor: "var(--border)", color: "var(--text-dim)" },
   owned: { fontSize: 11, color: "var(--cyan)" },
   locked: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
@@ -131,8 +122,23 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
           ? moduleRows.map((row) => {
               const i = row.tierNumber - 1;
               if (!isTierUnlocked(row.tierNumber, run.modulesOwned)) return null;
+              const idleInteractive = row.owned > 0 && !row.armed && !row.automated;
+              const handleArmKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onArmTier(row.tierNumber);
+                }
+              };
               return (
-                <div key={row.tierNumber} style={styles.row}>
+                <div
+                  key={row.tierNumber}
+                  style={styles.row}
+                  className={idleInteractive ? "tier-row-idle" : undefined}
+                  role={idleInteractive ? "button" : undefined}
+                  tabIndex={idleInteractive ? 0 : undefined}
+                  onClick={idleInteractive ? () => onArmTier(row.tierNumber) : undefined}
+                  onKeyDown={idleInteractive ? handleArmKeyDown : undefined}
+                >
                   <div style={styles.head}>
                     <div style={styles.icon}>{TIER_ICONS[i]}</div>
                     <div style={styles.name}>{TIER_NAMES[i]}</div>
@@ -156,18 +162,14 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                       <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
                     </div>
                   )}
-                  {row.owned > 0 && !row.armed && !row.automated && (
-                    <>
-                      <span style={styles.unarmed}>idle — not producing</span>
-                      <button style={styles.arm} onClick={() => onArmTier(row.tierNumber)}>
-                        Arm
-                      </button>
-                    </>
-                  )}
+                  {row.owned > 0 && !row.producing && <div style={styles.cycleTrackIdle} />}
                   <button
                     style={row.affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }}
                     disabled={!row.affordable}
-                    onClick={() => onBuyModule(row.tierNumber)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onBuyModule(row.tierNumber);
+                    }}
                   >
                     Buy for {fmt(row.nextCost)}
                   </button>
