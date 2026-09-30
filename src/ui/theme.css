@@ -62,3 +62,29 @@ button:disabled {
   color: var(--magenta);
   font-weight: 600;
 }
+
+/* Automated Tier at its 1-Tick cycle floor: a normal width-fill animation just
+   flickers at that speed, so it's replaced with a static stripe that scrolls
+   instead of resetting, to still read as "running". */
+.cycle-fill-stripe {
+  width: 100%;
+  height: 100%;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--magenta) 0px,
+    var(--magenta) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+  background-size: 17px 17px;
+  animation: cycle-fill-stripe-scroll 2.5s linear infinite;
+}
+
+@keyframes cycle-fill-stripe-scroll {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 17px 0;
+  }
+}

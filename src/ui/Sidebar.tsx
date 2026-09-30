@@ -37,7 +37,6 @@ const styles = {
   },
   head: { display: "flex", alignItems: "center", gap: 8 },
   dockedBadge: { marginLeft: "auto", fontSize: 9, fontWeight: 700, letterSpacing: "0.04em", color: "var(--cyan)" },
-  automatedBadge: { fontSize: 9, fontWeight: 700, letterSpacing: "0.04em", color: "var(--magenta)" },
   icon: {
     width: 26,
     height: 26,
@@ -53,8 +52,24 @@ const styles = {
   name: { fontSize: 13, fontWeight: 600, color: "var(--text)" },
   description: { fontSize: 11, color: "var(--text-dim)" },
   detailRow: { display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-dim)" },
-  cycleTrack: { height: 4, borderRadius: 2, background: "var(--panel)", overflow: "hidden" as const },
+  cycleWrap: { position: "relative" as const, paddingTop: 12 },
+  cycleTrack: {
+    height: 4,
+    borderRadius: 2,
+    background: "var(--panel)",
+    overflow: "hidden" as const,
+  },
   cycleFill: { height: "100%", background: "var(--cyan)", transition: "width 150ms linear" },
+  cycleFillAutomated: { height: "100%", background: "var(--magenta)", transition: "width 150ms linear" },
+  autoLabel: {
+    position: "absolute" as const,
+    left: 0,
+    top: 0,
+    fontSize: 9,
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    color: "var(--magenta)",
+  },
   buy: {
     background: "var(--cyan)",
     color: "#04211c",
@@ -136,7 +151,6 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                   <div style={styles.head}>
                     <div style={styles.icon}>{TIER_ICONS[i]}</div>
                     <div style={styles.name}>{TIER_NAMES[i]}</div>
-                    {row.automated && <div style={styles.automatedBadge}>AUTOMATED</div>}
                     {row.isDocked && <div style={styles.dockedBadge}>DOCKED</div>}
                   </div>
                   <div className="mono" style={styles.detailRow}>
@@ -152,8 +166,20 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                     <span>{fmt(row.contribution)}/s</span>
                   </div>
                   {row.owned > 0 && row.producing && (
-                    <div style={styles.cycleTrack}>
-                      <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
+                    <div style={row.automated ? styles.cycleWrap : undefined}>
+                      {row.automated && <span style={styles.autoLabel}>AUTO</span>}
+                      <div style={styles.cycleTrack}>
+                        {row.automated && row.cycleLengthTicks === 1 ? (
+                          <div className="cycle-fill-stripe" />
+                        ) : (
+                          <div
+                            style={{
+                              ...(row.automated ? styles.cycleFillAutomated : styles.cycleFill),
+                              width: `${Math.min(1, row.cycleProgress) * 100}%`,
+                            }}
+                          />
+                        )}
+                      </div>
                     </div>
                   )}
                   {row.owned > 0 && !row.armed && !row.automated && (
