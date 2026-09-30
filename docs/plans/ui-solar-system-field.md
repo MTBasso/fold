@@ -34,7 +34,7 @@ followed it — not re-derived here:
 ## Status
 
 1. Orbit field fills `.main`, percentage-based layout: merged
-2. Docked-planet stats strip below the field: not started
+2. Docked-planet stats strip below the field: built on ui-solar-system-field/step-2-docked-strip
 3. Nebula + starfield background on the field: not started
 
 ## Steps

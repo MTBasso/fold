@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { PLANET_RESOURCES, SECTOR_ALPHA_TIERS } from "../sim/data";
 import type { RunSaveState } from "../sim/types";
 import { fmt } from "./format";
@@ -60,6 +60,18 @@ const styles = {
   icon: { fontSize: 20 },
   name: { fontSize: 11, textAlign: "center" as const },
   rate: { fontSize: 10 },
+  dockedStrip: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    alignItems: "center",
+    gap: 12,
+    padding: "10px 20px",
+    borderTop: "1px solid var(--border)",
+    background: "var(--panel)",
+  },
+  dockedName: { fontSize: 13, fontWeight: 700, flexShrink: 0 },
+  dockedDescription: { fontSize: 11, color: "var(--text-dim)", flex: "1 1 200px", minWidth: 0 },
+  dockedRate: { fontSize: 11, flexShrink: 0 },
 };
 
 interface PlanetMapProps {
@@ -70,37 +82,52 @@ interface PlanetMapProps {
 }
 
 export function PlanetMap({ dockedTierNumber, highestPlanetUnlocked, planetResourcesOwned, onDock }: PlanetMapProps) {
+  const dockedIndex = dockedTierNumber - 1;
+  const dockedResource = PLANET_RESOURCES[dockedIndex];
+  const dockedFlavor = dockedResource && PLANET_FLAVOR[dockedResource.id];
+
   return (
-    <div style={styles.field}>
-      <div style={styles.sun()} title="Sector Alpha">
-        ☀️
-      </div>
-      {SECTOR_ALPHA_TIERS.map((_tier, i) => {
-        const planetNumber = i + 1;
-        const locked = planetNumber > highestPlanetUnlocked;
-        const docked = planetNumber === dockedTierNumber;
-        const resource = PLANET_RESOURCES[i];
-        const flavor = resource && PLANET_FLAVOR[resource.id];
-        return (
-          <div key={planetNumber} style={styles.orbit(i)}>
-            <div
-              className="mono"
-              style={styles.planet(locked, docked)}
-              title={locked ? `Own 1+ ${TIER_NAMES[i - 1]} to reveal` : flavor?.description}
-              onClick={!locked && !docked ? () => onDock(planetNumber) : undefined}
-            >
-              <div style={styles.icon}>{PLANET_ICONS[i]}</div>
-              <div style={styles.name}>{locked ? "???" : (flavor?.name ?? TIER_NAMES[i])}</div>
-              {!locked && resource && (
-                <div style={styles.rate} className="rate-figure">
-                  {fmt(planetResourcesOwned[i] ?? 0)} {resource.name}
-                  {docked && ` (+${fmt(resource.gatherPerTick)}/s)`}
-                </div>
-              )}
+    <Fragment>
+      <div style={styles.field}>
+        <div style={styles.sun()} title="Sector Alpha">
+          ☀️
+        </div>
+        {SECTOR_ALPHA_TIERS.map((_tier, i) => {
+          const planetNumber = i + 1;
+          const locked = planetNumber > highestPlanetUnlocked;
+          const docked = planetNumber === dockedTierNumber;
+          const resource = PLANET_RESOURCES[i];
+          const flavor = resource && PLANET_FLAVOR[resource.id];
+          return (
+            <div key={planetNumber} style={styles.orbit(i)}>
+              <div
+                className="mono"
+                style={styles.planet(locked, docked)}
+                title={locked ? `Own 1+ ${TIER_NAMES[i - 1]} to reveal` : flavor?.description}
+                onClick={!locked && !docked ? () => onDock(planetNumber) : undefined}
+              >
+                <div style={styles.icon}>{PLANET_ICONS[i]}</div>
+                <div style={styles.name}>{locked ? "???" : (flavor?.name ?? TIER_NAMES[i])}</div>
+                {!locked && resource && (
+                  <div style={styles.rate} className="rate-figure">
+                    {fmt(planetResourcesOwned[i] ?? 0)} {resource.name}
+                    {docked && ` (+${fmt(resource.gatherPerTick)}/s)`}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+      {dockedResource && dockedFlavor && (
+        <div className="mono" style={styles.dockedStrip}>
+          <span style={styles.dockedName}>{dockedFlavor.name}</span>
+          <span style={styles.dockedDescription}>{dockedFlavor.description}</span>
+          <span style={styles.dockedRate} className="rate-figure">
+            +{fmt(dockedResource.gatherPerTick)} {dockedResource.name}/s
+          </span>
+        </div>
+      )}
+    </Fragment>
   );
 }
