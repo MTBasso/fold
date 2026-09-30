@@ -50,6 +50,7 @@ export default function App() {
     startEngine,
     stopEngine,
     buyModule,
+    buyUpgrade,
     dock,
     buyMetaUpgrade,
     fold,
@@ -85,10 +86,6 @@ export default function App() {
     ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) * effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects)
     : 0;
 
-  const handleSelectTier = (tierNumber: number) => {
-    document.getElementById(`tier-card-${tierNumber}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
-
   const handleConfirmFold = () => {
     fold();
     setFoldOpen(false);
@@ -108,7 +105,7 @@ export default function App() {
       )}
 
       <div style={styles.body}>
-        <Sidebar modulesOwned={run.modulesOwned} onSelectTier={handleSelectTier} />
+        <Sidebar run={run} onBuyUpgrade={buyUpgrade} />
         <div style={styles.main}>
           <PlanetMap dockedTierNumber={run.dockedTierNumber} highestPlanetUnlocked={run.highestPlanetUnlocked} onDock={dock} />
           <div style={styles.cards}>
@@ -123,7 +120,7 @@ export default function App() {
               const cycleProgress = (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks;
 
               return (
-                <div key={tierNumber} id={`tier-card-${tierNumber}`}>
+                <div key={tierNumber}>
                   <GeneratorCard
                     tierNumber={tierNumber}
                     owned={owned}
