@@ -105,6 +105,21 @@ describe("migrateEnvelope", () => {
     void armedTiers; // unused — only destructured to omit it from v3Run
   });
 
+  // v4 -> v5 (plan step 2): planetResourcesOwned is new. No prior save has
+  // gathered any resource, so every Planet defaults to 0.
+  it("migrates a v4 save (no planetResourcesOwned field) to current, defaulting every Planet to 0", () => {
+    const { planetResourcesOwned, ...rest } = createDefaultRunState(1_000);
+    const v4Run = { ...rest, modulesOwned: [12, 6, 0, 1, 0, 0] as RunSaveState["modulesOwned"], armedTiers: [true, true, false, true, false, false] as RunSaveState["armedTiers"] };
+    const v4Envelope = { version: 4, run: v4Run, meta: createDefaultMetaState() };
+
+    const migrated = migrateEnvelope(v4Envelope);
+
+    expect(migrated.version).toBe(SAVE_VERSION);
+    const run = migrated.run as RunSaveState;
+    expect(run.planetResourcesOwned).toEqual([0, 0, 0, 0, 0, 0]);
+    void planetResourcesOwned; // unused — only destructured to omit it from v4Run
+  });
+
   it("does not silently accept an unrecognized version as current-version data", () => {
     const staleEnvelope = { version: 0, run: {}, meta: {} };
     expect(() => migrateEnvelope(staleEnvelope)).toThrow(/no migration path/i);

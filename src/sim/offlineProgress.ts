@@ -5,6 +5,7 @@
 // naive replay in offlineProgress.test.ts.
 
 import { advanceCycles } from "./economy";
+import { gatherPlanetResources } from "./planets";
 import type { RunSaveState, UpgradeEffect } from "./types";
 
 export const TICK_MS = 1_000;
@@ -21,6 +22,8 @@ export interface OfflineProgressResult {
   cycleProgressTicks: RunSaveState["cycleProgressTicks"];
   /** Tiers whose cycle completed during the offline span are flipped back to unarmed. */
   armedTiers: RunSaveState["armedTiers"];
+  /** Each Planet's resource count after the offline span — only the Docked Planet's grows. */
+  planetResourcesOwned: RunSaveState["planetResourcesOwned"];
 }
 
 export function computeOfflineProgress(
@@ -30,6 +33,7 @@ export function computeOfflineProgress(
   elapsedMs: number,
   dockedTierNumber: number,
   armedTiers: RunSaveState["armedTiers"],
+  planetResourcesOwned: RunSaveState["planetResourcesOwned"],
 ): OfflineProgressResult {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const elapsedTicks = Math.floor(cappedElapsedMs / TICK_MS);
@@ -37,20 +41,21 @@ export function computeOfflineProgress(
     creditsEarned,
     cycleProgressTicks: nextCycleProgressTicks,
     armedTiers: nextArmedTiers,
-  } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber, armedTiers);
+  } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, armedTiers);
   return {
     creditsEarned,
     elapsedTicks,
     cappedElapsedMs,
     cycleProgressTicks: nextCycleProgressTicks,
     armedTiers: nextArmedTiers,
+    planetResourcesOwned: gatherPlanetResources(planetResourcesOwned, dockedTierNumber, elapsedTicks),
   };
 }
 
 /** Applies offline progress to a loaded Run, per spec §6 — used once, on load. */
 export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly UpgradeEffect[], nowMs: number): { run: RunSaveState; result: OfflineProgressResult } {
   const elapsedMs = Math.max(0, nowMs - run.lastTickAtMs);
-  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs, run.dockedTierNumber, run.armedTiers);
+  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs, run.dockedTierNumber, run.armedTiers, run.planetResourcesOwned);
   return {
     run: {
       ...run,
@@ -58,6 +63,7 @@ export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly 
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + result.creditsEarned,
       cycleProgressTicks: result.cycleProgressTicks,
       armedTiers: result.armedTiers,
+      planetResourcesOwned: result.planetResourcesOwned,
       lastTickAtMs: nowMs,
     },
     result,

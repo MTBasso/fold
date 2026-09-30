@@ -24,6 +24,7 @@ export function createDefaultRunState(nowMs: number, metaUpgradesOwned: readonly
     dockedTierNumber: 1,
     highestPlanetUnlocked: 1,
     armedTiers: [false, false, false, false, false, false],
+    planetResourcesOwned: [0, 0, 0, 0, 0, 0],
   };
 }
 
@@ -91,6 +92,16 @@ export function migrateEnvelope(raw: UnknownSaveEnvelope): SaveEnvelope {
       return migrateEnvelope({
         version: 4,
         run: { ...run, armedTiers },
+        meta: raw.meta,
+      });
+    }
+    case 4: {
+      // v4 -> v5: planetResourcesOwned is new. No prior save has gathered any
+      // resource, so every Planet defaults to 0 — nothing to grandfather here.
+      const run = raw.run as Omit<RunSaveState, "planetResourcesOwned">;
+      return migrateEnvelope({
+        version: 5,
+        run: { ...run, planetResourcesOwned: [0, 0, 0, 0, 0, 0] },
         meta: raw.meta,
       });
     }

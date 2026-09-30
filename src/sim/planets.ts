@@ -1,7 +1,7 @@
 // Docking — where the Mothership sits, and Planet unlock progression. See spec.md
 // §4. Pure: returns new state rather than mutating; mirrors upgrades.ts's shape.
 
-import { SECTOR_ALPHA_TIERS } from "./data";
+import { PLANET_RESOURCES, SECTOR_ALPHA_TIERS } from "./data";
 import type { RunSaveState } from "./types";
 
 const TOTAL_PLANETS = SECTOR_ALPHA_TIERS.length;
@@ -42,4 +42,27 @@ export function recomputeHighestPlanetUnlocked(run: RunSaveState): number {
   if (run.dockedTierNumber !== frontier) return frontier;
   if (!planetThresholdMet(run.modulesOwned, frontier)) return frontier;
   return frontier + 1;
+}
+
+/**
+ * Resource gathering while Docked (plan step 2, Q2) — replaces
+ * DOCKED_PRODUCTION_BONUS's old Credits-multiplier role: standing at a Planet
+ * accrues that Planet's own resource over elapsedTicks (1 Tick = 1s), at
+ * PLANET_RESOURCES' flat gatherPerTick rate. Only the currently-Docked
+ * Planet's resource accrues — every other Planet's count is untouched. Shared
+ * by the live Tick engine and offline progress, same shape as
+ * economy.ts:advanceCycles.
+ */
+export function gatherPlanetResources(
+  planetResourcesOwned: RunSaveState["planetResourcesOwned"],
+  dockedTierNumber: number,
+  elapsedTicks: number,
+): RunSaveState["planetResourcesOwned"] {
+  const next = [...planetResourcesOwned] as RunSaveState["planetResourcesOwned"];
+  const i = dockedTierNumber - 1;
+  const resource = PLANET_RESOURCES[i];
+  if (resource && elapsedTicks > 0) {
+    next[i] = (next[i] ?? 0) + resource.gatherPerTick * elapsedTicks;
+  }
+  return next;
 }

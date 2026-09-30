@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { UPGRADE_ROSTER } from "../sim/data";
-import { DOCKED_PRODUCTION_BONUS } from "../sim/economy";
+import { PLANET_RESOURCES, UPGRADE_ROSTER } from "../sim/data";
 import { canPurchaseUpgrade } from "../sim/upgrades";
 import type { RunSaveState } from "../sim/types";
 import { fmt } from "./format";
@@ -134,7 +133,7 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                   <div style={styles.head}>
                     <div style={styles.icon}>{TIER_ICONS[i]}</div>
                     <div style={styles.name}>{TIER_NAMES[i]}</div>
-                    {row.isDocked && <div style={styles.dockedBadge}>DOCKED ×{DOCKED_PRODUCTION_BONUS}</div>}
+                    {row.isDocked && <div style={styles.dockedBadge}>DOCKED</div>}
                   </div>
                   <div className="mono" style={styles.detailRow}>
                     <span>Owned</span>
@@ -197,7 +196,9 @@ export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade 
                       disabled={!buyable}
                       onClick={() => onBuyUpgrade(upgrade.id)}
                     >
-                      Install for {upgrade.costCredits} CR
+                      {upgrade.cost.kind === "planetResource"
+                        ? `Install for ${upgrade.cost.amount} ${PLANET_RESOURCES[upgrade.cost.tierScope - 1]?.name ?? "resource"}`
+                        : `Install for ${upgrade.cost.amount} CR`}
                     </button>
                   )}
                 </div>
