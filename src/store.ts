@@ -43,6 +43,7 @@ interface FoldStore {
   stopEngine: () => void;
 
   buyModule: (tierNumber: number) => void;
+  armTier: (tierNumber: number) => void;
   dock: (planetNumber: number) => void;
   buyUpgrade: (upgradeId: string) => void;
   buyMetaUpgrade: (upgradeId: string) => void;
@@ -120,6 +121,16 @@ export const useFoldStore = create<FoldStore>((set, get) => ({
     modulesOwned[tierIndex] = owned + 1;
     const nextRun = { ...run, credits: run.credits - cost, modulesOwned };
     set({ run: { ...nextRun, highestPlanetUnlocked: recomputeHighestPlanetUnlocked(nextRun) } });
+  },
+
+  /** One click arms an owned Tier and it stays armed until Fold (F1b) — a no-op if already armed or not owned. */
+  armTier: (tierNumber) => {
+    const { run } = get();
+    const tierIndex = tierNumber - 1;
+    if ((run.modulesOwned[tierIndex] ?? 0) === 0 || run.armedTiers[tierIndex]) return;
+    const armedTiers = [...run.armedTiers] as RunSaveState["armedTiers"];
+    armedTiers[tierIndex] = true;
+    set({ run: { ...run, armedTiers } });
   },
 
   dock: (planetNumber) => {

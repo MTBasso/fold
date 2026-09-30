@@ -50,6 +50,14 @@ export interface RunSaveState {
   dockedTierNumber: number;
   /** 1-indexed, sequential. Highest Planet reached so far — never regresses. */
   highestPlanetUnlocked: number;
+  /**
+   * Indexed by Tier (0-indexed, like modulesOwned). A Tier only accrues cycle
+   * progress/Credits while armed — see economy.ts:advanceCycles. One click arms a
+   * Tier and it stays armed until Fold; a freshly-purchased Tier (owned 0->1) starts
+   * unarmed, forcing the click-to-start flow (see the v3->v4 migration in save.ts
+   * for the grandfathering rule on already-owned Tiers).
+   */
+  armedTiers: [boolean, boolean, boolean, boolean, boolean, boolean];
 }
 
 export interface MetaSaveState {

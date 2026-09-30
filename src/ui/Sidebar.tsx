@@ -73,6 +73,16 @@ const styles = {
     fontSize: 11,
   },
   buyDisabled: { background: "var(--panel)", color: "var(--text-dim)" },
+  arm: {
+    background: "none",
+    border: "1px solid var(--cyan)",
+    color: "var(--cyan)",
+    borderRadius: 6,
+    padding: "6px 8px",
+    fontWeight: 600,
+    fontSize: 12,
+  },
+  unarmed: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
   buyDisabledMagenta: { borderColor: "var(--border)", color: "var(--text-dim)" },
   owned: { fontSize: 11, color: "var(--cyan)" },
   locked: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
@@ -87,16 +97,21 @@ export interface ModuleRow {
   cycleLengthTicks: number;
   isDocked: boolean;
   affordable: boolean;
+  /** Whether this Tier has been armed by a click — see types.ts's armedTiers doc. */
+  armed: boolean;
+  /** owned > 0 && armed — a Tier only earns Credits while this is true (F1b). */
+  producing: boolean;
 }
 
 interface SidebarProps {
   run: RunSaveState;
   moduleRows: readonly ModuleRow[];
   onBuyModule: (tierNumber: number) => void;
+  onArmTier: (tierNumber: number) => void;
   onBuyUpgrade: (upgradeId: string) => void;
 }
 
-export function Sidebar({ run, moduleRows, onBuyModule, onBuyUpgrade }: SidebarProps) {
+export function Sidebar({ run, moduleRows, onBuyModule, onArmTier, onBuyUpgrade }: SidebarProps) {
   const [tab, setTab] = useState<"modules" | "upgrades">("modules");
 
   return (
@@ -133,10 +148,18 @@ export function Sidebar({ run, moduleRows, onBuyModule, onBuyUpgrade }: SidebarP
                     <span>Contribution</span>
                     <span>{fmt(row.contribution)}/s</span>
                   </div>
-                  {row.owned > 0 && (
+                  {row.owned > 0 && row.producing && (
                     <div style={styles.cycleTrack}>
                       <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
                     </div>
+                  )}
+                  {row.owned > 0 && !row.armed && (
+                    <>
+                      <span style={styles.unarmed}>idle — not producing</span>
+                      <button style={styles.arm} onClick={() => onArmTier(row.tierNumber)}>
+                        Arm
+                      </button>
+                    </>
                   )}
                   <button
                     style={row.affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }}

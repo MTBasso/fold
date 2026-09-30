@@ -5,6 +5,7 @@ import { SECTOR_ALPHA_TIERS } from "./data";
 import type { RunSaveState, UpgradeEffect } from "./types";
 
 const ZERO_PROGRESS: RunSaveState["cycleProgressTicks"] = [0, 0, 0, 0, 0, 0];
+const ALL_ARMED: RunSaveState["armedTiers"] = [true, true, true, true, true, true];
 
 /**
  * Naive Tick-by-Tick replay, existing only in this test file — production code
@@ -27,7 +28,7 @@ function naiveReplay(
   let credits = 0;
   let progress = cycleProgressTicks;
   for (let t = 0; t < ticks; t++) {
-    const step = advanceCycles(modulesOwned, progress, activeEffects, 1, dockedTierNumber);
+    const step = advanceCycles(modulesOwned, progress, activeEffects, 1, dockedTierNumber, ALL_ARMED);
     credits += step.creditsEarned;
     progress = step.cycleProgressTicks;
   }
@@ -46,7 +47,7 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     ["a sub-Tick duration (500ms)", 500],
     ["zero elapsed time", 0],
   ])("matches the replay for %s", (_label, elapsedMs) => {
-    const closedForm = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2);
+    const closedForm = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
     const replayed = naiveReplay(OWNED, ZERO_PROGRESS, EFFECTS, elapsedMs, DOCKED_TIER2);
 
     // Precision 4 (not the default 2): tight enough to catch a derivation bug,
@@ -63,7 +64,7 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     const midProgress: RunSaveState["cycleProgressTicks"] = [0, 1, 2, 0, 0, 0];
     const elapsedMs = 37 * TICK_MS;
 
-    const closedForm = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2);
+    const closedForm = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
     const replayed = naiveReplay(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2);
 
     expect(closedForm.creditsEarned).toBeCloseTo(replayed.creditsEarned, 4);
@@ -71,8 +72,8 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
   });
 
   it("caps elapsed Ticks at the 8h boundary, not beyond", () => {
-    const atCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS, DOCKED_TIER2);
-    const pastCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS + 60 * 60 * 1_000, DOCKED_TIER2);
+    const atCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS, DOCKED_TIER2, ALL_ARMED);
+    const pastCap = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, OFFLINE_PROGRESS_CAP_MS + 60 * 60 * 1_000, DOCKED_TIER2, ALL_ARMED);
 
     expect(pastCap.creditsEarned).toBe(atCap.creditsEarned);
     expect(pastCap.elapsedTicks).toBe(atCap.elapsedTicks);
@@ -84,7 +85,7 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     const midProgress: RunSaveState["cycleProgressTicks"] = [0, 1, 2, 3, 0, 0];
     const elapsedMs = 3 * TICK_MS;
 
-    const { cycleProgressTicks, creditsEarned } = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2);
+    const { cycleProgressTicks, creditsEarned } = computeOfflineProgress(OWNED, midProgress, EFFECTS, elapsedMs, DOCKED_TIER2, ALL_ARMED);
 
     // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles, unboosted.
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
@@ -103,5 +104,15 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
     expect(cycleProgressTicks[1]).not.toBe(midProgress[1]); // Tier 2 (Docked): advanced
     expect(cycleProgressTicks[2]).not.toBe(midProgress[2]); // Tier 3: advanced too, not frozen
     expect(cycleProgressTicks[3]).not.toBe(midProgress[3]); // Tier 4: advanced too, not frozen
+  });
+});
+
+describe("offline progress: an unarmed Tier earns nothing offline (F2b)", () => {
+  it("skips an owned-but-unarmed Tier entirely across an offline span", () => {
+    const unarmed: RunSaveState["armedTiers"] = [false, false, false, false, false, false];
+    const result = computeOfflineProgress(OWNED, ZERO_PROGRESS, EFFECTS, 60 * 60 * 1_000, DOCKED_TIER2, unarmed);
+
+    expect(result.creditsEarned).toBe(0);
+    expect(result.cycleProgressTicks).toEqual(ZERO_PROGRESS);
   });
 });

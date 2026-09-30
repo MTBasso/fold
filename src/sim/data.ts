@@ -13,7 +13,9 @@ export const MIN_SHARDS_TO_FOLD = 1;
 
 // v3 renames generatorsOwned -> modulesOwned and adds dockedTierNumber/
 // highestPlanetUnlocked (see save.ts's migrateEnvelope for the v2 -> v3 transform).
-export const SAVE_VERSION = 3;
+// v4 adds armedTiers — a v3 save's already-owned Tiers are grandfathered in as
+// armed (see save.ts's migrateEnvelope for the v3 -> v4 transform).
+export const SAVE_VERSION = 4;
 
 // cycleLengthTicks is a placeholder pending the dedicated tuning ticket (wayfinder
 // map #1's "Not yet specified" — the model itself is settled by ticket #2, the

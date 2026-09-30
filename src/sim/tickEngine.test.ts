@@ -11,6 +11,7 @@ import { SECTOR_ALPHA_TIERS } from "./data";
 const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [10, 0, 0, 0, 0, 0];
+  run.armedTiers = [true, false, false, false, false, false];
   return run;
 };
 
@@ -20,6 +21,7 @@ const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [0, 5, 0, 0, 0, 0];
   run.dockedTierNumber = 2;
+  run.armedTiers = [false, true, false, false, false, false];
   return run;
 };
 
@@ -140,6 +142,7 @@ describe("advanceTicks", () => {
     const run = createDefaultRunState(0);
     run.modulesOwned = [10, 5, 3, 0, 0, 0]; // Tiers 1-3 all owned
     run.cycleProgressTicks = [0, 1, 2, 0, 0, 0];
+    run.armedTiers = [true, true, true, false, false, false];
     run.dockedTierNumber = 2; // Tier 2 gets the Docked bonus; Tiers 1 and 3 still produce, unboosted
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 3 * TICK_MS);
@@ -179,5 +182,28 @@ describe("advanceTicks", () => {
     // must earn 0, not another full cycle's payout.
     const nextLiveTick = advanceTicks(offline.run, [], offline.run.lastTickAtMs + TICK_MS);
     expect(nextLiveTick.result.creditsEarned).toBe(0);
+  });
+
+  it("a brand-new Tier purchase (owned 0->1) starts unarmed and earns nothing live, even across many Ticks (F1b/F2b)", () => {
+    const run = createDefaultRunState(0);
+    run.modulesOwned = [1, 0, 0, 0, 0, 0]; // just bought, default armedTiers is all-false
+    expect(run.armedTiers[0]).toBe(false);
+
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 10 * TICK_MS);
+
+    expect(tickResult.creditsEarned).toBe(0);
+    expect(result.cycleProgressTicks[0]).toBe(0);
+  });
+
+  it("clicking to arm a Tier makes it start producing on the next Tick", () => {
+    const run = createDefaultRunState(0);
+    run.modulesOwned = [10, 0, 0, 0, 0, 0];
+    run.armedTiers = [true, false, false, false, false, false]; // arming happens via store.ts's armTier action
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
+    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, true);
+
+    const { result } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
+
+    expect(result.creditsEarned).toBeCloseTo(expectedPayout, 10);
   });
 });

@@ -23,6 +23,7 @@ export function createDefaultRunState(nowMs: number, metaUpgradesOwned: readonly
     lastTickAtMs: nowMs,
     dockedTierNumber: 1,
     highestPlanetUnlocked: 1,
+    armedTiers: [false, false, false, false, false, false],
   };
 }
 
@@ -77,6 +78,19 @@ export function migrateEnvelope(raw: UnknownSaveEnvelope): SaveEnvelope {
       return migrateEnvelope({
         version: 3,
         run: { ...rest, modulesOwned: generatorsOwned, dockedTierNumber: 1, highestPlanetUnlocked: 1 },
+        meta: raw.meta,
+      });
+    }
+    case 3: {
+      // v3 -> v4: armedTiers is new. Grandfather rule (plan decision, not in the
+      // original review): a v3 save's already-owned Tiers (modulesOwned[i] >= 1)
+      // are armed on migration — existing players don't lose production they
+      // already have. An owned-but-zero Tier is unarmed either way.
+      const run = raw.run as Omit<RunSaveState, "armedTiers">;
+      const armedTiers = run.modulesOwned.map((owned) => owned >= 1) as RunSaveState["armedTiers"];
+      return migrateEnvelope({
+        version: 4,
+        run: { ...run, armedTiers },
         meta: raw.meta,
       });
     }
