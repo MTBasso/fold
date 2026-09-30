@@ -6,16 +6,29 @@
  * no pass/fail: the 15-20min target is a hand-tune anchor that will move as the
  * curve is retuned (spec.md §11), not a correctness assertion.
  *
- * Production is exclusive to the Docked Tier (spec.md §3, ADR 0001), so the buyer
- * is single-Tier-at-a-time: every Tick it spends all affordable Credits on the
- * *currently Docked* Tier only — its next unit, or (ratio mode) its own unlocked
- * yield Upgrade — since nothing else is producing while undocked. The moment that
+ * Every owned, armed Tier actually produces simultaneously (ADR 0002 — Docking no
+ * longer gates Credits production, only resource-gathering, per the plan's Q2), but
+ * the buyer's *spending* stays single-Tier-at-a-time as a simplifying heuristic:
+ * every Tick it spends all affordable Credits on the *currently Docked* Tier only —
+ * its next unit, or (ratio mode) its own unlocked yield Upgrade. The moment that
  * Tier's Planet unlock advances (mothership/planets.ts's existing ≥1-owned rule),
  * the buyer redocks onto the newly-unlocked Planet and continues there. The Tier 6
  * cost-reduction Upgrade has no Yield-per-Credit of its own (it's a brick-wall
  * mitigation, not a pacing lever, per spec.md §3), so the pure-ratio buyer
  * effectively never buys it while docked at Tier 6 — its ratio is always 0, and
  * the next unit is always cheaper/better while affordable.
+ *
+ * Arming (plan step 1) and autoProduce (step 2) are modeled honestly, not
+ * hardcoded: every owned, un-automated Tier is re-armed (clicked) the instant its
+ * single-use arming lapses — free and immediate for this idealized buyer, matching
+ * spec.md §7's "active play" framing — and the buyer spends the Docked Planet's
+ * gathered resource on that Tier's autoProduce Upgrade the moment it's affordable,
+ * since automating has no Credits opportunity cost. Because redocking still happens
+ * the instant the next Planet unlocks (see above), an early Tier is rarely Docked
+ * long enough to gather its own autoProduce cost before the buyer moves on — this
+ * probe does not model staying put to "bank the resource" (the plan's own framing);
+ * it only confirms the mechanic is reachable and doesn't distort the Credits
+ * target, which is what spec.md §7 actually gates on.
  *
  * --buyAllUpgrades switches strategy: instead of ratio-first, the buyer grabs any
  * affordable, unlocked, not-yet-owned Upgrade *scoped to the currently Docked
@@ -30,18 +43,23 @@
  *   npx tsx scripts/pacing-probe.ts --buyAllUpgrades
  */
 import { SECTOR_ALPHA_TIERS, STARTING_CREDITS, UPGRADE_ROSTER } from "../src/sim/data.js";
-import { advanceCycles, collectActiveEffects, effectiveBaseCost, effectiveUnitYield, nextUnitCost } from "../src/sim/economy.js";
+import { advanceCycles, collectActiveEffects, effectiveBaseCost, effectiveUnitYield, hasAutoProduce, nextUnitCost } from "../src/sim/economy.js";
 import { shardsForLifetimeCredits } from "../src/sim/fold.js";
-import { dockAt, recomputeHighestPlanetUnlocked } from "../src/sim/planets.js";
+import { dockAt, gatherPlanetResources, recomputeHighestPlanetUnlocked } from "../src/sim/planets.js";
 import type { RunSaveState, UpgradeConfig } from "../src/sim/types.js";
 
-// This probe doesn't model planetResourcesOwned/gathering yet (step 2 added
-// resource-priced Upgrades) — adapting the buyer to spend resources is step
-// 4's job, same as the armedTiers note below. Until then, treat a
-// resource-priced Upgrade as unaffordable (Infinity), same effect as the
-// pre-step-2 probe never seeing it at all.
+// The credits-ratio purchase phase only ever spends Credits, so a
+// resource-priced Upgrade (the autoProduce roster) is unaffordable to it by
+// construction — that roster is bought separately, below, whenever the
+// Docked Planet has gathered enough of its own resource (see the
+// buyAutoProduceIfAffordable phase).
 function creditsCost(upgrade: UpgradeConfig): number {
   return upgrade.cost.kind === "credits" ? upgrade.cost.amount : Number.POSITIVE_INFINITY;
+}
+
+/** The `autoProduce` Upgrade priced in tierNumber's own Planet resource, if any. */
+function autoProduceUpgradeFor(tierNumber: number): UpgradeConfig | undefined {
+  return UPGRADE_ROSTER.find((u) => u.effect.kind === "autoProduce" && u.effect.tierScope === tierNumber);
 }
 
 interface Args {
@@ -81,9 +99,10 @@ function simulate(args: Args) {
     lastTickAtMs: 0,
     dockedTierNumber: 1,
     highestPlanetUnlocked: 1,
-    // Probe doesn't model the click-to-arm mechanic yet — every Tier simulated as
-    // already armed. Adapting the buyer model to the arm/automate split is step 4's job.
-    armedTiers: [true, true, true, true, true, true],
+    // Starts unarmed, same as a real new Run (save.ts) — the buyer re-arms
+    // every owned, un-automated Tier every Tick below, modeling an attentive
+    // player during the "active play" window spec.md §7 measures against.
+    armedTiers: [false, false, false, false, false, false],
     planetResourcesOwned: [0, 0, 0, 0, 0, 0],
   };
 
@@ -107,6 +126,21 @@ function simulate(args: Args) {
     const dockedIndex = dockedTier - 1;
     const tierConfig = SECTOR_ALPHA_TIERS[dockedIndex];
     if (!tierConfig) throw new Error(`Unknown Docked Tier ${dockedTier}`);
+
+    // Re-arm (click) every owned, un-automated Tier that isn't already armed —
+    // modeling an attentive player during the "active play" window spec.md §7
+    // measures against; arming itself costs nothing, so a greedy-optimal buyer
+    // always re-clicks the instant a Tier's single-use arming lapses.
+    {
+      const armEffects = collectActiveEffects(run.upgradesOwned, []);
+      const armedTiers = [...run.armedTiers] as RunSaveState["armedTiers"];
+      for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
+        if ((run.modulesOwned[i] ?? 0) > 0 && !armedTiers[i] && !hasAutoProduce(i + 1, armEffects)) {
+          armedTiers[i] = true;
+        }
+      }
+      run = { ...run, armedTiers };
+    }
 
     // --buyAllUpgrades: grab any affordable, unlocked, unbought Upgrade scoped to
     // the Docked Tier (cheapest first, including Tier 6's cost Upgrade once
@@ -179,14 +213,29 @@ function simulate(args: Args) {
       run = { ...run, credits: run.credits - cost };
     }
 
+    // Gather the Docked Planet's resource for this Tick (planets.ts), then
+    // spend it on that Tier's autoProduce Upgrade the instant it's affordable
+    // — automating a Tier has no Credits opportunity cost, so a
+    // greedy-optimal buyer always takes it as soon as the resource allows.
+    run = { ...run, planetResourcesOwned: gatherPlanetResources(run.planetResourcesOwned, dockedTier, 1) };
+    const autoUpgrade = autoProduceUpgradeFor(dockedTier);
+    if (autoUpgrade && !run.upgradesOwned.includes(autoUpgrade.id) && autoUpgrade.cost.kind === "planetResource") {
+      const gathered = run.planetResourcesOwned[dockedIndex] ?? 0;
+      if (gathered >= autoUpgrade.cost.amount) {
+        const planetResourcesOwned = [...run.planetResourcesOwned] as RunSaveState["planetResourcesOwned"];
+        planetResourcesOwned[dockedIndex] = gathered - autoUpgrade.cost.amount;
+        run = { ...run, planetResourcesOwned, upgradesOwned: [...run.upgradesOwned, autoUpgrade.id] };
+      }
+    }
+
     // Production accrues to the Tier that was actually Docked this Tick, before
     // any redock below takes effect — a Tier bought into this Tick still gets
     // its share of this Tick's production, mirroring the live engine where
     // buy-then-produce happen within the same Tick (tickEngine.ts).
     const activeEffects = collectActiveEffects(run.upgradesOwned, []);
-    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, run.armedTiers);
+    const { creditsEarned, cycleProgressTicks, armedTiers } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, run.armedTiers);
     const lifetimeCreditsThisRun = run.lifetimeCreditsThisRun + creditsEarned;
-    run = { ...run, credits: run.credits + creditsEarned, cycleProgressTicks, lifetimeCreditsThisRun };
+    run = { ...run, credits: run.credits + creditsEarned, cycleProgressTicks, armedTiers, lifetimeCreditsThisRun };
 
     // Module purchases aren't Docked-gated, but redocking is only worth doing
     // once the Docked Tier's own Planet unlock has advanced — mirrors
