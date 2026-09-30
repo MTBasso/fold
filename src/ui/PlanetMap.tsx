@@ -5,26 +5,44 @@ import { fmt } from "./format";
 import { PLANET_FLAVOR } from "./planetFlavor";
 import { PLANET_ICONS, TIER_NAMES } from "./tierFlavor";
 
+// Position of each body as a percentage of the field's own bounding box, so the layout
+// reflows with the container instead of clustering or clipping at fixed pixel offsets.
+const SUN_POSITION = { left: 8, top: 50 };
+const PLANET_POSITIONS = [
+  { left: 20, top: 35 },
+  { left: 36, top: 68 },
+  { left: 52, top: 28 },
+  { left: 66, top: 72 },
+  { left: 80, top: 24 },
+  { left: 92, top: 76 },
+];
+
 const styles = {
-  map: {
-    display: "flex",
-    alignItems: "flex-end",
-    gap: 10,
-    padding: "16px 20px",
-    borderBottom: "1px solid var(--border)",
-    overflowX: "auto" as const,
+  field: {
+    position: "relative" as const,
+    flex: 1,
+    minHeight: 0,
+    overflow: "hidden",
   },
-  sun: {
-    flexShrink: 0,
+  sun: (): CSSProperties => ({
+    position: "absolute",
+    left: `${SUN_POSITION.left}%`,
+    top: `${SUN_POSITION.top}%`,
+    transform: "translate(-50%, -50%)",
     display: "flex",
-    flexDirection: "column" as const,
+    flexDirection: "column",
     alignItems: "center",
     fontSize: 28,
-  },
-  orbit: (distance: number): CSSProperties => ({
-    flexShrink: 0,
-    marginLeft: distance,
   }),
+  orbit: (i: number): CSSProperties => {
+    const position = PLANET_POSITIONS[i]!;
+    return {
+      position: "absolute",
+      left: `${position.left}%`,
+      top: `${position.top}%`,
+      transform: "translate(-50%, -50%)",
+    };
+  },
   planet: (locked: boolean, docked: boolean): CSSProperties => ({
     display: "flex",
     flexDirection: "column",
@@ -53,8 +71,8 @@ interface PlanetMapProps {
 
 export function PlanetMap({ dockedTierNumber, highestPlanetUnlocked, planetResourcesOwned, onDock }: PlanetMapProps) {
   return (
-    <div style={styles.map}>
-      <div style={styles.sun} title="Sector Alpha">
+    <div style={styles.field}>
+      <div style={styles.sun()} title="Sector Alpha">
         ☀️
       </div>
       {SECTOR_ALPHA_TIERS.map((_tier, i) => {
@@ -64,7 +82,7 @@ export function PlanetMap({ dockedTierNumber, highestPlanetUnlocked, planetResou
         const resource = PLANET_RESOURCES[i];
         const flavor = resource && PLANET_FLAVOR[resource.id];
         return (
-          <div key={planetNumber} style={styles.orbit(i * 10)}>
+          <div key={planetNumber} style={styles.orbit(i)}>
             <div
               className="mono"
               style={styles.planet(locked, docked)}
