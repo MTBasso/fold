@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { SECTOR_ALPHA_TIERS, UPGRADE_ROSTER } from "./sim/data";
-import { canPurchaseUpgrade } from "./sim/upgrades";
+import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
 import { collectActiveEffects, effectiveUnitYield } from "./sim/economy";
@@ -52,7 +51,6 @@ export default function App() {
     stopEngine,
     buyModule,
     dock,
-    buyUpgrade,
     buyMetaUpgrade,
     fold,
   } = useFoldStore();
@@ -123,7 +121,6 @@ export default function App() {
               const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
               const contribution = owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
               const cycleProgress = (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks;
-              const upgrade = UPGRADE_ROSTER.find((u) => u.effect.kind !== "startingCredits" && u.effect.tierScope === tierNumber);
 
               return (
                 <div key={tierNumber} id={`tier-card-${tierNumber}`}>
@@ -137,10 +134,6 @@ export default function App() {
                     isDocked={isDocked}
                     affordable={run.credits >= nextCost}
                     onBuy={() => buyModule(tierNumber)}
-                    upgrade={upgrade}
-                    upgradeOwned={upgrade ? run.upgradesOwned.includes(upgrade.id) : false}
-                    upgradeBuyable={upgrade ? canPurchaseUpgrade(run, upgrade.id) === null : false}
-                    onBuyUpgrade={() => upgrade && buyUpgrade(upgrade.id)}
                   />
                 </div>
               );

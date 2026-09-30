@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { fmt } from "./format";
 import { TIER_ICONS, TIER_NAMES } from "./tierFlavor";
-import type { UpgradeConfig } from "../sim/types";
 
 const styles: Record<string, CSSProperties> = {
   card: {
@@ -37,15 +36,6 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 13,
   },
   buyDisabled: { background: "var(--panel-alt)", color: "var(--text-dim)" },
-  upgradeRow: {
-    marginTop: 4,
-    paddingTop: 8,
-    borderTop: "1px solid var(--panel-alt)",
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    fontSize: 12,
-  },
   cycleTrack: {
     height: 4,
     borderRadius: 2,
@@ -58,14 +48,6 @@ const styles: Record<string, CSSProperties> = {
     transition: "width 150ms linear",
   },
   idle: { fontSize: 12, color: "var(--text-dim)", fontStyle: "italic" },
-  upgradeBuy: {
-    background: "none",
-    border: "1px solid var(--magenta)",
-    color: "var(--magenta)",
-    borderRadius: 6,
-    padding: "4px 8px",
-    fontSize: 11,
-  },
 };
 
 interface GeneratorCardProps {
@@ -81,10 +63,6 @@ interface GeneratorCardProps {
   isDocked: boolean;
   affordable: boolean;
   onBuy: () => void;
-  upgrade?: UpgradeConfig | undefined;
-  upgradeOwned: boolean;
-  upgradeBuyable: boolean;
-  onBuyUpgrade: () => void;
 }
 
 export function GeneratorCard({
@@ -97,10 +75,6 @@ export function GeneratorCard({
   isDocked,
   affordable,
   onBuy,
-  upgrade,
-  upgradeOwned,
-  upgradeBuyable,
-  onBuyUpgrade,
 }: GeneratorCardProps) {
   const i = tierNumber - 1;
   return (
@@ -137,21 +111,6 @@ export function GeneratorCard({
       <button style={affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }} disabled={!affordable} onClick={onBuy}>
         Buy for {fmt(nextCost)}
       </button>
-
-      {upgrade && (
-        <div style={styles.upgradeRow}>
-          <span>
-            {upgrade.id} ({upgrade.costCredits} Cr)
-          </span>
-          {upgradeOwned ? (
-            <span style={{ color: "var(--cyan)" }}>owned</span>
-          ) : (
-            <button style={styles.upgradeBuy} disabled={!upgradeBuyable} onClick={onBuyUpgrade}>
-              Buy
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
