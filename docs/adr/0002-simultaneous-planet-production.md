@@ -34,13 +34,16 @@ by a multiplier instead of an on/off switch:
   assert the opposite (`economy.test.ts`, `tickEngine.test.ts`,
   `offlineProgress.test.ts`).
 - The existing cost/Yield curve (`SECTOR_ALPHA_TIERS`, tuned for ADR 0001's
-  single-Tier-at-a-time pacing via `scripts/pacing-probe.ts`) is no longer
-  balanced once this lands — total earn rate jumps sharply now that every
-  owned Tier contributes instead of one. `scripts/pacing-probe.ts` itself
-  still models a single-Tier-at-a-time buyer (per its own doc comment) and is
-  now stale against this mechanic; re-measuring and retuning is deliberately
-  separate, later work — mirrors ADR 0001's own "mechanism ships first, the
-  numbers get retuned once it's playable and re-measured."
+  single-Tier-at-a-time pacing via `scripts/pacing-probe.ts`) was no longer
+  balanced once this landed — total earn rate jumped sharply now that every
+  owned Tier contributes instead of one (20m32s to the 500k-Credit target at
+  the neutral-1 `productionMultiplier` baseline, vs. the ~15-20min target).
+  Re-measured and retuned immediately after: `productionMultiplier` set
+  uniformly to `1.05` on every Planet brought it to 19m34s, back in range.
+  `scripts/pacing-probe.ts` itself still models a single-Tier-at-a-time buyer
+  (per its own doc comment) — its purchase strategy is unaffected by this ADR
+  since Module purchases were never Docked-gated, so it remains a reasonable,
+  if not perfectly optimal, proxy for pacing under simultaneous production.
 - `App.tsx`'s TopBar rate now sums every owned Tier (`economy.ts:totalRatePerSecond`),
   not just the Docked one; a second, Docked-only rate is threaded separately
   to `PlanetMap`'s per-planet badge.

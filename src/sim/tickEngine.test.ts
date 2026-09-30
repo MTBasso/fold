@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { advanceTicks } from "./tickEngine";
 import { applyOfflineProgress, TICK_MS } from "./offlineProgress";
 import { createDefaultRunState } from "./save";
-import { collectActiveEffects, DOCKED_PRODUCTION_BONUS } from "./economy";
+import { collectActiveEffects, effectivePlanetMultiplier } from "./economy";
 import { SECTOR_ALPHA_TIERS } from "./data";
 
 // Tier 1's cycleLengthTicks is 1 (see data.ts), so it pays out every single Tick —
@@ -35,7 +35,7 @@ describe("advanceTicks", () => {
   it("pays out a Tier whose cycle completes exactly on this Tick", () => {
     const run = TIER1_ONLY_RUN();
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, true);
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
 
@@ -59,7 +59,7 @@ describe("advanceTicks", () => {
   it("pays out once accumulated progress crosses the cycle length", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const expectedPayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedPayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
 
     const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
     const second = advanceTicks(first.run, [], run.lastTickAtMs + 2 * TICK_MS);
@@ -73,7 +73,7 @@ describe("advanceTicks", () => {
   it("pays out multiple completed cycles in one call spanning several Ticks", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
 
     // 5 elapsed Ticks over a 2-Tick cycle: 2 full cycles complete, 1 Tick carries forward.
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
@@ -91,7 +91,7 @@ describe("advanceTicks", () => {
     const boosted = { ...first.run, modulesOwned: [0, 20, 0, 0, 0, 0] as typeof run.modulesOwned };
     const second = advanceTicks(boosted, [], run.lastTickAtMs + 2 * TICK_MS); // cycle completes
 
-    const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
     expect(second.result.creditsEarned).toBeCloseTo(expectedPayout, 10);
   });
 
@@ -121,7 +121,7 @@ describe("advanceTicks", () => {
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
     const effects = collectActiveEffects(["tier1-yield"], ["meta-yield-all"]);
     const boostedYield = tier1.unitYield * 1.5 * 1.1; // tier1-yield (1.5x) * meta-yield-all (1.1x)
-    const expectedPayout = run.modulesOwned[0] * boostedYield * tier1.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedPayout = run.modulesOwned[0] * boostedYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, true);
 
     const { result } = advanceTicks(run, effects, run.lastTickAtMs + TICK_MS);
 
@@ -144,15 +144,15 @@ describe("advanceTicks", () => {
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 3 * TICK_MS);
 
-    // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles.
+    // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles, unboosted (not Docked).
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const tier1Payout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 3;
-    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles.
+    const tier1Payout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 3 * effectivePlanetMultiplier(tier1, false);
+    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles, boosted.
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const tier2Payout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * DOCKED_PRODUCTION_BONUS;
-    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle with 1 Tick carried forward.
+    const tier2Payout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * effectivePlanetMultiplier(tier2, true);
+    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle with 1 Tick carried forward, unboosted.
     const tier3 = SECTOR_ALPHA_TIERS[2]!;
-    const tier3Payout = run.modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1;
+    const tier3Payout = run.modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier3, false);
 
     expect(tickResult.creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout, 10);
     expect(result.cycleProgressTicks[0]).toBe(0);
@@ -172,7 +172,7 @@ describe("advanceTicks", () => {
     // 1 more Tick passes while "offline" — exactly completes the in-flight cycle
     // (1 of 2 Ticks already in, + 1 more = the full 2-Tick cycle, 0 remainder).
     const offline = applyOfflineProgress(midCycle.run, [], midCycle.run.lastTickAtMs + TICK_MS);
-    const expectedOfflinePayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedOfflinePayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
     expect(offline.result.creditsEarned).toBeCloseTo(expectedOfflinePayout, 10);
 
     // One more live Tick immediately after: nothing new has accumulated, so this

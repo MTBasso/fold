@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeOfflineProgress, OFFLINE_PROGRESS_CAP_MS, TICK_MS } from "./offlineProgress";
-import { advanceCycles, collectActiveEffects, DOCKED_PRODUCTION_BONUS, effectiveUnitYield } from "./economy";
+import { advanceCycles, collectActiveEffects, effectivePlanetMultiplier, effectiveUnitYield } from "./economy";
 import { SECTOR_ALPHA_TIERS } from "./data";
 import type { RunSaveState, UpgradeEffect } from "./types";
 
@@ -88,16 +88,16 @@ describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {
 
     // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles, unboosted.
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const tier1Payout = OWNED[0] * effectiveUnitYield(1, tier1.unitYield, EFFECTS) * tier1.cycleLengthTicks * 3;
+    const tier1Payout = OWNED[0] * effectiveUnitYield(1, tier1.unitYield, EFFECTS) * tier1.cycleLengthTicks * 3 * effectivePlanetMultiplier(tier1, false);
     // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles, boosted.
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const tier2Payout = OWNED[1] * effectiveUnitYield(2, tier2.unitYield, EFFECTS) * tier2.cycleLengthTicks * 2 * DOCKED_PRODUCTION_BONUS;
+    const tier2Payout = OWNED[1] * effectiveUnitYield(2, tier2.unitYield, EFFECTS) * tier2.cycleLengthTicks * 2 * effectivePlanetMultiplier(tier2, true);
     // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle, unboosted.
     const tier3 = SECTOR_ALPHA_TIERS[2]!;
-    const tier3Payout = OWNED[2] * effectiveUnitYield(3, tier3.unitYield, EFFECTS) * tier3.cycleLengthTicks * 1;
+    const tier3Payout = OWNED[2] * effectiveUnitYield(3, tier3.unitYield, EFFECTS) * tier3.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier3, false);
     // Tier 4 (cycleLength 6): 3 + 3 Ticks = 6, exactly 1 whole cycle, unboosted.
     const tier4 = SECTOR_ALPHA_TIERS[3]!;
-    const tier4Payout = OWNED[3] * effectiveUnitYield(4, tier4.unitYield, EFFECTS) * tier4.cycleLengthTicks * 1;
+    const tier4Payout = OWNED[3] * effectiveUnitYield(4, tier4.unitYield, EFFECTS) * tier4.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier4, false);
 
     expect(creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout + tier4Payout, 10);
     expect(cycleProgressTicks[1]).not.toBe(midProgress[1]); // Tier 2 (Docked): advanced

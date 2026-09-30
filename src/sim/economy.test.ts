@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceCycles, DOCKED_PRODUCTION_BONUS } from "./economy";
+import { advanceCycles, DOCKED_PRODUCTION_BONUS, effectivePlanetMultiplier } from "./economy";
 import { SECTOR_ALPHA_TIERS } from "./data";
 import type { RunSaveState } from "./types";
 
@@ -16,9 +16,9 @@ describe("advanceCycles: every owned Tier produces simultaneously (ADR 0002)", (
     // exactly one cycle: Tier1 (length 1), Tier2 (length 2, Docked), Tier3 (length 4).
     const result = advanceCycles(modulesOwned, ZERO_PROGRESS, [], 4, 2);
 
-    const tier1Payout = modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 4; // 4 cycles, non-Docked
-    const tier2Payout = modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * DOCKED_PRODUCTION_BONUS; // 2 cycles, Docked bonus
-    const tier3Payout = modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1; // 1 cycle, non-Docked
+    const tier1Payout = modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 4 * effectivePlanetMultiplier(tier1, false); // 4 cycles, non-Docked
+    const tier2Payout = modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * effectivePlanetMultiplier(tier2, true); // 2 cycles, Docked bonus
+    const tier3Payout = modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier3, false); // 1 cycle, non-Docked
 
     expect(result.creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout, 10);
   });
@@ -30,7 +30,7 @@ describe("advanceCycles: every owned Tier produces simultaneously (ADR 0002)", (
     const docked = advanceCycles(modulesOwned, ZERO_PROGRESS, [], 1, 1); // Docked at Tier 1
     const undocked = advanceCycles(modulesOwned, ZERO_PROGRESS, [], 1, 2); // Docked elsewhere — Tier 1 unboosted
 
-    const tier1BasePayout = modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 1;
+    const tier1BasePayout = modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, false);
     expect(undocked.creditsEarned).toBeGreaterThan(0);
     expect(docked.creditsEarned).toBeCloseTo(undocked.creditsEarned + tier1BasePayout * (DOCKED_PRODUCTION_BONUS - 1), 10);
   });
@@ -68,7 +68,7 @@ describe("advanceCycles: every owned Tier produces simultaneously (ADR 0002)", (
 
     const result = advanceCycles(modulesOwned, midProgress, [], 1, 2); // 1 more Tick completes the cycle, Docked at Tier 2 again
 
-    const expectedPayout = modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
+    const expectedPayout = modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
     expect(result.creditsEarned).toBeCloseTo(expectedPayout, 10);
     expect(result.cycleProgressTicks[1]).toBe(0);
   });
