@@ -57,6 +57,7 @@ const styles: Record<string, CSSProperties> = {
     background: "var(--cyan)",
     transition: "width 150ms linear",
   },
+  idle: { fontSize: 12, color: "var(--text-dim)", fontStyle: "italic" },
   upgradeBuy: {
     background: "none",
     border: "1px solid var(--magenta)",
@@ -76,6 +77,8 @@ interface GeneratorCardProps {
   cycleProgress: number;
   /** This Tier's production-cycle length in Ticks (seconds), for the "Xs" label. */
   cycleLengthTicks: number;
+  /** Whether the Mothership is currently Docked here — only the Docked Tier's cycle runs (spec.md §3). */
+  isDocked: boolean;
   affordable: boolean;
   onBuy: () => void;
   upgrade?: UpgradeConfig | undefined;
@@ -91,6 +94,7 @@ export function GeneratorCard({
   contribution,
   cycleProgress,
   cycleLengthTicks,
+  isDocked,
   affordable,
   onBuy,
   upgrade,
@@ -114,19 +118,22 @@ export function GeneratorCard({
       </div>
       <div style={styles.detailRow}>
         <span>Contribution</span>
-        <span className="mono rate-figure">{fmt(contribution)}/s</span>
+        <span className="mono rate-figure">{fmt(isDocked ? contribution : 0)}/s</span>
       </div>
-      {owned > 0 && (
-        <>
-          <div style={styles.cycleTrack}>
-            <div style={{ ...styles.cycleFill, width: `${Math.min(1, cycleProgress) * 100}%` }} />
-          </div>
-          <div style={styles.detailRow}>
-            <span>Cycle</span>
-            <span className="mono">{cycleLengthTicks}s</span>
-          </div>
-        </>
-      )}
+      {owned > 0 &&
+        (isDocked ? (
+          <>
+            <div style={styles.cycleTrack}>
+              <div style={{ ...styles.cycleFill, width: `${Math.min(1, cycleProgress) * 100}%` }} />
+            </div>
+            <div style={styles.detailRow}>
+              <span>Cycle</span>
+              <span className="mono">{cycleLengthTicks}s</span>
+            </div>
+          </>
+        ) : (
+          <div style={styles.idle}>idle — Dock here to produce</div>
+        ))}
       <button style={affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }} disabled={!affordable} onClick={onBuy}>
         Buy for {fmt(nextCost)}
       </button>
