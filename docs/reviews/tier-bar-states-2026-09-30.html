@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar Tier-row bar states — UI/UX review</title>
+<style>
+/* CONTRACT (confirmed with the user): fonts — IBM Plex Sans body / IBM Plex Mono for
+   numeric figures / Orbitron display headings; colours — cyan=producing/primary,
+   magenta=automated/upgrades, amber=Credits figures only (off-limits here), red=unused
+   reserve; spacing — row padding 10px 14px, gap 6px; radius 6 (buttons/icons), 2 (bar
+   track); bar track height 4px; state styling — dim italic for inactive text, 700-weight
+   9px letter-spaced badges; never-rule — no sim changes, Sidebar.tsx presentation only. */
+:root{
+  --bg:#070b14; --surface:#131d3d; --fg:#dbe4f3; --muted:#7f8fb8; --faint:#7f8fb8;
+  --plate:#4dd8c4; --onplate:#04211c; --accent:#4dd8c4;
+  --line:#253357; --line2:#253357; --wash:#131d3d;
+  --radius:6px; --gap:6px;
+  --ui:"IBM Plex Sans","Segoe UI",sans-serif; --mono:"IBM Plex Mono","SFMono-Regular",monospace; --disp:"Orbitron","Segoe UI",sans-serif;
+  --cyan:#4dd8c4; --magenta:#c77dff; --amber:#f2a53c; --red:#ff6b6b; --panel:#0f1730;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--ui)}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 16px 120px}
+h1{font:600 32px/1.1 var(--disp);margin:0 0 8px}
+h2{font:600 20px/1.2 var(--disp);margin:48px 0 4px;padding-top:20px;border-top:1px solid var(--line2)}
+p{margin:6px 0;color:var(--muted);max-width:70ch}
+.cap{font:600 10px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.sev{display:inline-block;margin-left:8px;font:700 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2);border-radius:4px;padding:3px 6px}
+.evidence{font:12px/1.4 var(--mono);color:var(--faint)}
+.opt{margin:18px 0 0}
+.opthead{display:flex;gap:12px;align-items:baseline;margin:0 0 8px;cursor:pointer}
+.opthead input{position:absolute;opacity:0;pointer-events:none}
+.id{font:700 12px/1 var(--mono);border:1px solid var(--line2);color:var(--fg);padding:5px 8px;border-radius:5px}
+.opthead:has(input:checked) .id{background:var(--plate);color:var(--onplate);border-color:transparent}
+.opthead:has(input:focus-visible) .id{outline:2px solid var(--accent);outline-offset:2px}
+.opthead b{font:600 15px/1.2 var(--ui)}
+.opthead span.t{color:var(--muted);font-size:13px}
+.screen{background:var(--bg);border:1px solid var(--line2);border-radius:calc(var(--radius) + 2px);padding:14px;overflow-x:auto}
+.note{width:100%;margin-top:8px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:13px var(--ui)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line2);padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:8}
+#bar .sum{flex:1;font:12px/1.4 var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#send{font:600 11px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;background:var(--plate);color:var(--onplate);border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
+
+/* --- mock Sidebar row, mirroring src/ui/Sidebar.tsx's inline styles object 1:1 --- */
+.sb{width:210px;background:var(--wash);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{padding:10px 14px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
+.row:first-child{border-top:none}
+.head{display:flex;align-items:center;gap:8px}
+.icon{width:26px;height:26px;border-radius:6px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.name{font-size:13px;font-weight:600;color:var(--fg)}
+.badge{font-size:9px;font-weight:700;letter-spacing:.04em}
+.badge-auto{color:var(--magenta)}
+.badge-docked{margin-left:auto;color:var(--cyan)}
+.detail{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.track{height:4px;border-radius:2px;background:var(--panel);overflow:hidden}
+.fill{height:100%;transition:width 150ms linear}
+.fill-cyan{background:var(--cyan)}
+.fill-magenta{background:var(--magenta)}
+.fill-red{background:var(--red)}
+.fill-striped{background:repeating-linear-gradient(45deg,var(--cyan) 0 4px,#2e6b62 4px 8px)}
+.armbtn{background:none;border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;padding:6px 8px;font-weight:600;font-size:12px;align-self:flex-start}
+.unarmed{font-size:11px;color:var(--muted);font-style:italic}
+.unarmed-loud{font-size:11px;color:var(--fg);font-style:normal;font-weight:600}
+.buybtn{background:var(--cyan);color:#04211c;border:none;border-radius:6px;padding:6px 8px;font-weight:600;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Sidebar Tier-row bar states: options</h1>
+<p>Judged: the idle / manual-producing / auto-producing states of a Tier row in <span class="evidence">src/ui/Sidebar.tsx</span>, against Fold's existing token set and component style (theme.css, Sidebar.tsx's inline styles object). Handout: docs/reviews/ui-notes-queued.md.</p>
+<p class="cap">"Now" is redrawn from the source code, not a screenshot. Pick one option per finding and press Send.</p>
+
+<h2 id="F1">F1 · Idle state has no bar at all<span class="sev">high</span></h2>
+<p>Idle is one of the three states this session is meant to design, but today it isn't a bar state — <code>row.producing</code> is false, so the track doesn't render, and the row falls back to italic text plus an Arm button. That means row height and the "is there a bar here" question both change across states, and the Arm affordance is a separate element rather than part of the same progress-bar language the other two states use.</p>
+<p class="evidence">src/ui/Sidebar.tsx:154-166 (styles.unarmed:85, styles.arm:76-84) — bar block and idle block are two independent conditionals, not branches of one state machine</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="a" checked><span class="id">F1a</span><b>Now</b><span class="t">no track, italic text + Arm button</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="detail"><span>Owned</span><span>12</span></div>
+    <div class="detail"><span>Next unit</span><span>1.2K CR</span></div>
+    <div class="detail"><span>Contribution</span><span>0.0/s</span></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+    <button class="buybtn">Buy for 1.2K</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="b"><span class="id">F1b</span><b>Idle bar, empty track</b><span class="t">row height now matches producing states; Arm stays a separate button below</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="detail"><span>Owned</span><span>12</span></div>
+    <div class="detail"><span>Next unit</span><span>1.2K CR</span></div>
+    <div class="detail"><span>Contribution</span><span>0.0/s</span></div>
+    <div class="track"><div class="fill fill-cyan" style="width:0%"></div></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+    <button class="buybtn">Buy for 1.2K</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="c"><span class="id">F1c</span><b>Bar-as-button</b><span class="t">clicking the track arms the Tier; no separate Arm button, more compact, but the click target is less obvious than a labeled button</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="detail"><span>Owned</span><span>12</span></div>
+    <div class="detail"><span>Next unit</span><span>1.2K CR</span></div>
+    <div class="detail"><span>Contribution</span><span>0.0/s</span></div>
+    <div class="track" style="border:1px dashed var(--line2);cursor:pointer" title="Click to Arm"><div class="fill fill-cyan" style="width:0%"></div></div>
+    <button class="buybtn">Buy for 1.2K</button>
+  </div></div></div>
+</div>
+<textarea class="note" name="note-F1" rows="1" placeholder="Anything to add about F1? (optional)"></textarea>
+
+<h2 id="F2">F2 · Manual and auto bars look identical<span class="sev">high</span></h2>
+<p>Both manual-producing and auto-producing render the exact same cyan track/fill — the only distinguishing element is the small AUTOMATED text badge up in the head row, away from the bar. At a 1-tick cycle length (e.g. Tier 1 once automated) the bar just flickers, with nothing in the bar itself signaling "this runs on its own" versus "you clicked this and it's mid-cycle."</p>
+<p class="evidence">src/ui/Sidebar.tsx:154-158 (styles.cycleFill:57, single fill color for both armed and automated), styles.automatedBadge:40</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="a" checked><span class="id">F2a</span><b>Now</b><span class="t">same cyan fill either way; badge is the only differentiator</span></label>
+  <div class="screen"><div class="sb">
+    <div class="row">
+      <div class="head"><div class="icon">⛏️</div><div class="name">Mining Rig</div></div>
+      <div class="detail"><span>Contribution</span><span>84.0/s</span></div>
+      <div class="track"><div class="fill fill-cyan" style="width:62%"></div></div>
+    </div>
+    <div class="row">
+      <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div><div class="badge badge-auto">AUTOMATED</div></div>
+      <div class="detail"><span>Contribution</span><span>410.0/s</span></div>
+      <div class="track"><div class="fill fill-cyan" style="width:20%"></div></div>
+    </div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="b"><span class="id">F2b</span><b>Magenta fill when automated</b><span class="t">reuses the badge's existing colour mapping so bar and badge agree; cyan stops meaning "any production," now means "manual"</span></label>
+  <div class="screen"><div class="sb">
+    <div class="row">
+      <div class="head"><div class="icon">⛏️</div><div class="name">Mining Rig</div></div>
+      <div class="detail"><span>Contribution</span><span>84.0/s</span></div>
+      <div class="track"><div class="fill fill-cyan" style="width:62%"></div></div>
+    </div>
+    <div class="row">
+      <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div><div class="badge badge-auto">AUTOMATED</div></div>
+      <div class="detail"><span>Contribution</span><span>410.0/s</span></div>
+      <div class="track"><div class="fill fill-magenta" style="width:20%"></div></div>
+    </div>
+  </div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="c"><span class="id">F2c</span><b>Cyan stays, striped when automated</b><span class="t">keeps "cyan = producing" universal, but a diagonal stripe on a 4px-tall bar is new CSS and may not read as anything but "textured" at this size</span></label>
+  <div class="screen"><div class="sb">
+    <div class="row">
+      <div class="head"><div class="icon">⛏️</div><div class="name">Mining Rig</div></div>
+      <div class="detail"><span>Contribution</span><span>84.0/s</span></div>
+      <div class="track"><div class="fill fill-cyan" style="width:62%"></div></div>
+    </div>
+    <div class="row">
+      <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div><div class="badge badge-auto">AUTOMATED</div></div>
+      <div class="detail"><span>Contribution</span><span>410.0/s</span></div>
+      <div class="track"><div class="fill fill-striped" style="width:100%"></div></div>
+    </div>
+  </div></div>
+</div>
+<textarea class="note" name="note-F2" rows="1" placeholder="Anything to add about F2? (optional)"></textarea>
+
+<h2 id="F3">F3 · What color, if any, for an idle bar<span class="sev">medium</span></h2>
+<p>Only applies if F1 picks b or c. Fold has two unclaimed accents: <code>--amber</code> (already the meaning "Credits amount" via <code>.credit-figure</code> elsewhere, so borrowing it here risks a Tier row implying a Credits-specific readout) and <code>--red</code> (defined in theme.css, not used anywhere in the codebase today). Idle is a normal, expected, frequent state — not an error — so whichever gets picked should not read as "something's broken."</p>
+<p class="evidence">src/ui/theme.css:10-13; grep across src/ shows --red has zero current usages, --amber is claimed by .credit-figure (theme.css:53-56)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="a" checked><span class="id">F3a</span><b>Now</b><span class="t">no bar exists for idle, so no colour question exists (only live if F1 changes)</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="b"><span class="id">F3b</span><b>No new colour — empty/border-toned track</b><span class="t">cheapest, and "idle = nothing happening" reads correctly without risking an error connotation</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="track" style="border:1px solid var(--line2)"></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F3" value="c"><span class="id">F3c</span><b>Red outline/fill for idle</b><span class="t">more noticeable, nudges toward clicking Arm, but red reads as error/danger in this palette and idle isn't a problem state</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="track"><div class="fill fill-red" style="width:100%;opacity:.35"></div></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<textarea class="note" name="note-F3" rows="1" placeholder="Anything to add about F3? (optional)"></textarea>
+
+<h2 id="F4">F4 · AUTOMATED text badge next to a now-distinct bar<span class="sev">low</span></h2>
+<p>If F2 gives the bar its own automated look (colour or texture), the separate AUTOMATED badge in the head row becomes a second signal for the same fact, in a different part of the row.</p>
+<p class="evidence">src/ui/Sidebar.tsx:139 (badge render), styles.automatedBadge:40</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="a" checked><span class="id">F4a</span><b>Now</b><span class="t">keep the badge regardless of what the bar looks like</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div><div class="badge badge-auto">AUTOMATED</div></div>
+    <div class="track"><div class="fill fill-magenta" style="width:35%"></div></div>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="b"><span class="id">F4b</span><b>Drop the badge</b><span class="t">less clutter in the head row once the bar itself says "automated"; loses scannability without looking at the bar</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="track"><div class="fill fill-magenta" style="width:35%"></div></div>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F4" value="c"><span class="id">F4c</span><b>Move badge onto the bar</b><span class="t">small label sits at the track's left edge, ties the two together visually; more layout work for a 4px-tall element</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div style="position:relative">
+      <div class="track"><div class="fill fill-magenta" style="width:35%"></div></div>
+      <span style="position:absolute;left:0;top:-11px;font-size:8px;font-weight:700;letter-spacing:.04em;color:var(--magenta)">AUTO</span>
+    </div>
+  </div></div></div>
+</div>
+<textarea class="note" name="note-F4" rows="1" placeholder="Anything to add about F4? (optional)"></textarea>
+
+<h2 id="F5">F5 · "idle — not producing" is low-salience for the state most needing action<span class="sev">low</span></h2>
+<p>Idle is the one state where the player has something to do (click Arm). Today it's rendered the same way as a disabled/inert label would be — dim, italic, smallest text in the row — easy to miss when scanning a sidebar of several owned Tiers.</p>
+<p class="evidence">src/ui/Sidebar.tsx:161 (styles.unarmed:85 — fontSize 11, text-dim, italic)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="a" checked><span class="id">F5a</span><b>Now</b><span class="t">dim italic text, same visual weight as a disabled state</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <span class="unarmed">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="b"><span class="id">F5b</span><b>Full-weight text</b><span class="t">swap dim italic for normal-weight --text colour — cheap CSS change, more legible without adding new elements</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <span class="unarmed-loud">idle — not producing</span>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F5" value="c"><span class="id">F5c</span><b>Drop the text</b><span class="t">let the idle bar (F1/F3) carry the meaning on its own, one less line per idle row; only works once idle is a legible bar state</span></label>
+  <div class="screen"><div class="sb"><div class="row">
+    <div class="head"><div class="icon">🛰️</div><div class="name">Drone</div></div>
+    <div class="track" style="border:1px solid var(--line2)"></div>
+    <button class="armbtn">Arm</button>
+  </div></div></div>
+</div>
+<textarea class="note" name="note-F5" rows="1" placeholder="Anything to add about F5? (optional)"></textarea>
+
+</div>
+<div id="bar"><span class="sum" id="sum"></span><button id="send" type="button">Send my picks</button></div>
+
+<script>
+(function () {
+  var title = document.title.replace(/ — UI\/UX review$/, "");
+  function text() {
+    var picks = [], notes = [];
+    document.querySelectorAll("input[type=radio]:checked").forEach(function (r) { picks.push(r.name + r.value); });
+    document.querySelectorAll("textarea.note").forEach(function (t) {
+      if (t.value.trim()) notes.push(t.name.replace("note-", "") + ": " + t.value.trim());
+    });
+    return "UI review picks for " + title + ": " + picks.join(", ") + (notes.length ? "\nNotes:\n" + notes.join("\n") : "");
+  }
+  function refresh() { document.getElementById("sum").textContent = text().split("\n")[0]; }
+  document.addEventListener("change", refresh);
+  document.addEventListener("input", refresh);
+  document.getElementById("send").addEventListener("click", function () {
+    var t = text(), btn = this;
+    if (typeof sendPrompt === "function") { sendPrompt(t); btn.textContent = "Sent"; return; }
+    function done() { btn.textContent = "Copied: paste it in the chat"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select and copy the line on the left"; }
+      document.body.removeChild(a);
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
