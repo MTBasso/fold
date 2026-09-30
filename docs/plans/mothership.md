@@ -35,7 +35,7 @@ file for the full list. Not re-derived here:
 2. Exclusive Docked production: merged
 3. Docking (`planets.ts` + store wiring): merged
 4. Planet map UI: merged
-5. Pacing-probe adaptation: built on `mothership/step-5-pacing-probe`
+5. Pacing-probe adaptation: merged
 
 ## Steps
 
