@@ -74,7 +74,7 @@ describe("applyFold", () => {
   it("resets the fresh Run to createDefaultRunState's shape, not the old Run's values", () => {
     const run = createDefaultRunState(0);
     run.lifetimeCreditsThisRun = 500_000;
-    run.generatorsOwned = [10, 5, 2, 1, 0, 0];
+    run.modulesOwned = [10, 5, 2, 1, 0, 0];
     run.upgradesOwned = ["tier1-yield"];
     const meta = createDefaultMetaState();
 

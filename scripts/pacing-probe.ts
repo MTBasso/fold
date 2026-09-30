@@ -58,7 +58,7 @@ interface PurchaseOption {
 }
 
 function simulate(args: Args) {
-  const owned: RunSaveState["generatorsOwned"] = [0, 0, 0, 0, 0, 0];
+  const owned: RunSaveState["modulesOwned"] = [0, 0, 0, 0, 0, 0];
   const upgradesOwned: string[] = [];
   let credits = STARTING_CREDITS;
   let lifetimeCredits = 0;
@@ -167,7 +167,7 @@ function simulate(args: Args) {
         const shards = shardsForLifetimeCredits(lifetimeCredits);
         console.log(
           `t=${(tick / 60).toFixed(0).padStart(2)}min  lifetimeCredits=${lifetimeCredits.toFixed(0).padStart(9)}  ` +
-            `credits=${credits.toFixed(0).padStart(9)}  generatorsOwned=[${owned.join(",")}]  ` +
+            `credits=${credits.toFixed(0).padStart(9)}  modulesOwned=[${owned.join(",")}]  ` +
             `upgradesOwned=${upgradesOwned.length}  shardsIfFoldNow=${shards}`,
         );
       }

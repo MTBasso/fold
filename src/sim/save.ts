@@ -17,10 +17,12 @@ export function createDefaultRunState(nowMs: number, metaUpgradesOwned: readonly
   return {
     credits: STARTING_CREDITS + bonus,
     lifetimeCreditsThisRun: 0,
-    generatorsOwned: [0, 0, 0, 0, 0, 0],
+    modulesOwned: [0, 0, 0, 0, 0, 0],
     cycleProgressTicks: [0, 0, 0, 0, 0, 0],
     upgradesOwned: [],
     lastTickAtMs: nowMs,
+    dockedTierNumber: 1,
+    highestPlanetUnlocked: 1,
   };
 }
 
@@ -61,6 +63,20 @@ export function migrateEnvelope(raw: UnknownSaveEnvelope): SaveEnvelope {
       return migrateEnvelope({
         version: 2,
         run: { ...run, cycleProgressTicks: [0, 0, 0, 0, 0, 0] },
+        meta: raw.meta,
+      });
+    }
+    case 2: {
+      // v2 -> v3: generatorsOwned renamed to modulesOwned (straight rename, same
+      // array); dockedTierNumber/highestPlanetUnlocked are new. No prior save has a
+      // notion of "Docked," so every migrated save restarts at Planet 1's dock —
+      // a one-time reset of position, not of owned progress (spec.md §2).
+      const { generatorsOwned, ...rest } = raw.run as Omit<RunSaveState, "modulesOwned" | "dockedTierNumber" | "highestPlanetUnlocked"> & {
+        generatorsOwned: RunSaveState["modulesOwned"];
+      };
+      return migrateEnvelope({
+        version: 3,
+        run: { ...rest, modulesOwned: generatorsOwned, dockedTierNumber: 1, highestPlanetUnlocked: 1 },
         meta: raw.meta,
       });
     }

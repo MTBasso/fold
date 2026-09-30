@@ -23,10 +23,15 @@ file for the full list. Not re-derived here:
   — spec.md §1/§4.
 - Mothership progression (Modules, Upgrades) is Run-scoped, resets on Fold, same as today's Upgrades — no data
   model change beyond the rename.
+- 2026-09-30, step 1: the pre-existing uncommitted cycle-length-production changes (spec.md's "Before
+  starting" note) were committed to `master` as their own commit before branching, per Matheus's call.
+  `scripts/pacing-probe.ts` also needed the mechanical field rename (it wasn't in step 1's Touches list, but
+  "every reference to the old field name is gone" required it) — its behavioral adaptation to Docked-exclusive
+  production stays step 5's job, per spec.md §6.
 
 ## Status
 
-1. Data model & save migration: not started
+1. Data model & save migration: built on `mothership/step-1-data-model`
 2. Exclusive Docked production: not started
 3. Docking (`planets.ts` + store wiring): not started
 4. Planet map UI: not started

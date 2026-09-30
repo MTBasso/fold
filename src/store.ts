@@ -23,7 +23,7 @@ export function nextUnitCostFor(run: RunSaveState, tierNumber: number, activeEff
   const tier = SECTOR_ALPHA_TIERS[tierNumber - 1];
   if (!tier) throw new Error(`Unknown Tier ${tierNumber}`);
   const effectiveBase = effectiveBaseCost(tierNumber, tier.baseCost, activeEffects);
-  return nextUnitCost(effectiveBase, run.generatorsOwned[tierNumber - 1] ?? 0);
+  return nextUnitCost(effectiveBase, run.modulesOwned[tierNumber - 1] ?? 0);
 }
 
 interface FoldStore {
@@ -110,13 +110,13 @@ export const useFoldStore = create<FoldStore>((set, get) => ({
   buyGenerator: (tierNumber) => {
     const { run, meta } = get();
     const tierIndex = tierNumber - 1;
-    const owned = run.generatorsOwned[tierIndex] ?? 0;
+    const owned = run.modulesOwned[tierIndex] ?? 0;
     const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
     const cost = nextUnitCostFor(run, tierNumber, activeEffects);
     if (run.credits < cost) return;
-    const generatorsOwned = [...run.generatorsOwned] as RunSaveState["generatorsOwned"];
-    generatorsOwned[tierIndex] = owned + 1;
-    set({ run: { ...run, credits: run.credits - cost, generatorsOwned } });
+    const modulesOwned = [...run.modulesOwned] as RunSaveState["modulesOwned"];
+    modulesOwned[tierIndex] = owned + 1;
+    set({ run: { ...run, credits: run.credits - cost, modulesOwned } });
   },
 
   buyUpgrade: (upgradeId) => {

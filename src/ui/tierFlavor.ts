@@ -11,7 +11,7 @@ export const TIER_ICONS = ["🛰️", "⛏️", "🏭", "🔥", "🛰️", "🌀
  * §3's already-locked Upgrade unlock gate (≥1-owned of the relevant Tier) rather
  * than inventing a new threshold.
  */
-export function isTierUnlocked(tierNumber: number, generatorsOwned: readonly number[]): boolean {
+export function isTierUnlocked(tierNumber: number, modulesOwned: readonly number[]): boolean {
   if (tierNumber === 1) return true;
-  return (generatorsOwned[tierNumber - 2] ?? 0) >= 1;
+  return (modulesOwned[tierNumber - 2] ?? 0) >= 1;
 }

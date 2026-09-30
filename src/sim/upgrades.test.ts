@@ -11,7 +11,7 @@ describe("canPurchaseUpgrade", () => {
 
   it("rejects an Upgrade already owned", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 1_000;
     run.upgradesOwned = ["tier1-yield"];
     expect(canPurchaseUpgrade(run, "tier1-yield")).toBe("already-owned");
@@ -26,14 +26,14 @@ describe("canPurchaseUpgrade", () => {
 
   it("rejects a purchase with insufficient Credits", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 0;
     expect(canPurchaseUpgrade(run, "tier1-yield")).toBe("insufficient-credits");
   });
 
   it("allows a purchase once unlocked and affordable", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 1_000;
     expect(canPurchaseUpgrade(run, "tier1-yield")).toBeNull();
   });
@@ -42,7 +42,7 @@ describe("canPurchaseUpgrade", () => {
 describe("purchaseUpgrade", () => {
   it("deducts the Credit cost and records ownership", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 1_000;
 
     const result = purchaseUpgrade(run, "tier1-yield");
@@ -55,7 +55,7 @@ describe("purchaseUpgrade", () => {
 
   it("does not mutate the input RunSaveState", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 1_000;
 
     purchaseUpgrade(run, "tier1-yield");
@@ -72,7 +72,7 @@ describe("purchaseUpgrade", () => {
 
   it("throws rather than double-spending on an already-owned Upgrade", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 1_000;
     run.upgradesOwned = ["tier1-yield"];
     expect(() => purchaseUpgrade(run, "tier1-yield")).toThrow(/already-owned/);
@@ -80,14 +80,14 @@ describe("purchaseUpgrade", () => {
 
   it("throws rather than going negative on Credits", () => {
     const run = createDefaultRunState(0);
-    run.generatorsOwned[0] = 1;
+    run.modulesOwned[0] = 1;
     run.credits = 0;
     expect(() => purchaseUpgrade(run, "tier1-yield")).toThrow(/insufficient-credits/);
   });
 
   it("can own the full 6-Upgrade roster once every Tier has ≥1 unit and Credits allow", () => {
     let run = createDefaultRunState(0);
-    run.generatorsOwned = [1, 1, 1, 1, 1, 1];
+    run.modulesOwned = [1, 1, 1, 1, 1, 1];
     run.credits = 1_000_000;
 
     for (const upgrade of UPGRADE_ROSTER) {

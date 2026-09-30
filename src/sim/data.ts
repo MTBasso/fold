@@ -11,9 +11,9 @@ export const FOLD_K = 18_500;
 // A 0-Shard Fold is pure downside; Folding is disabled below this payout — spec.md §4.
 export const MIN_SHARDS_TO_FOLD = 1;
 
-// v2 adds RunSaveState.cycleProgressTicks (see save.ts's migrateEnvelope for the
-// v1 -> v2 transform: older saves default every Tier's cycle progress to 0).
-export const SAVE_VERSION = 2;
+// v3 renames generatorsOwned -> modulesOwned and adds dockedTierNumber/
+// highestPlanetUnlocked (see save.ts's migrateEnvelope for the v2 -> v3 transform).
+export const SAVE_VERSION = 3;
 
 // cycleLengthTicks is a placeholder pending the dedicated tuning ticket (wayfinder
 // map #1's "Not yet specified" — the model itself is settled by ticket #2, the
@@ -28,7 +28,7 @@ export const SECTOR_ALPHA_TIERS: readonly TierConfig[] = [
 ];
 
 // tierScope is 1-indexed (Tier 1 through Tier 6), matching spec §3's own notation —
-// not the 0-indexed position used by RunSaveState.generatorsOwned.
+// not the 0-indexed position used by RunSaveState.modulesOwned.
 export const UPGRADE_ROSTER: readonly UpgradeConfig[] = [
   { id: "tier1-yield", costCredits: 20, effect: { kind: "yieldMultiplier", tierScope: 1, magnitude: 1.5 } },
   { id: "tier2-yield", costCredits: 160, effect: { kind: "yieldMultiplier", tierScope: 2, magnitude: 1.5 } },

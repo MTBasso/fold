@@ -80,7 +80,7 @@ export default function App() {
   }
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
-  const ratePerSecond = run.generatorsOwned.reduce((sum, owned, i) => {
+  const ratePerSecond = run.modulesOwned.reduce((sum, owned, i) => {
     const tier = SECTOR_ALPHA_TIERS[i];
     if (!tier) return sum;
     return sum + owned * effectiveUnitYield(i + 1, tier.unitYield, activeEffects);
@@ -109,14 +109,14 @@ export default function App() {
       )}
 
       <div style={styles.body}>
-        <Sidebar generatorsOwned={run.generatorsOwned} onSelectTier={handleSelectTier} />
+        <Sidebar modulesOwned={run.modulesOwned} onSelectTier={handleSelectTier} />
         <div style={styles.main}>
           <div style={styles.cards}>
             {SECTOR_ALPHA_TIERS.map((tier, i) => {
               const tierNumber = i + 1;
-              if (!isTierUnlocked(tierNumber, run.generatorsOwned)) return null;
+              if (!isTierUnlocked(tierNumber, run.modulesOwned)) return null;
 
-              const owned = run.generatorsOwned[i] ?? 0;
+              const owned = run.modulesOwned[i] ?? 0;
               const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
               const contribution = owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
               const cycleProgress = (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks;
