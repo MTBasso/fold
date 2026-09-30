@@ -6,19 +6,23 @@
  * no pass/fail: the 15-20min target is a hand-tune anchor that will move as the
  * curve is retuned (spec.md §11), not a correctness assertion.
  *
- * Simulates a buyer who, every Tick, spends all affordable Credits on whichever
- * option has the best immediate Yield-per-Credit ratio: the next unit of any
- * owned-or-ownable Tier, or any unlocked-but-unbought yield-multiplier Upgrade.
- * The Tier 6 cost-reduction Upgrade has no Yield-per-Credit of its own (it's a
- * brick-wall mitigation, not a pacing lever, per spec.md §3), so the pure-ratio
- * buyer effectively never buys it — its ratio is always 0, and something else is
- * always cheaper/better while affordable.
+ * Production is exclusive to the Docked Tier (spec.md §3, ADR 0001), so the buyer
+ * is single-Tier-at-a-time: every Tick it spends all affordable Credits on the
+ * *currently Docked* Tier only — its next unit, or (ratio mode) its own unlocked
+ * yield Upgrade — since nothing else is producing while undocked. The moment that
+ * Tier's Planet unlock advances (mothership/planets.ts's existing ≥1-owned rule),
+ * the buyer redocks onto the newly-unlocked Planet and continues there. The Tier 6
+ * cost-reduction Upgrade has no Yield-per-Credit of its own (it's a brick-wall
+ * mitigation, not a pacing lever, per spec.md §3), so the pure-ratio buyer
+ * effectively never buys it while docked at Tier 6 — its ratio is always 0, and
+ * the next unit is always cheaper/better while affordable.
  *
  * --buyAllUpgrades switches strategy: instead of ratio-first, the buyer grabs any
- * affordable, unlocked, not-yet-owned Upgrade (cheapest first, all 6 including
- * Tier 6's) ahead of every Tier-unit purchase, falling back to the ratio-based
- * Tier-unit buying only once the whole roster is owned. Answers "how does pacing
- * look for a completionist who prioritizes owning every Upgrade" rather than
+ * affordable, unlocked, not-yet-owned Upgrade *scoped to the currently Docked
+ * Tier* (cheapest first, including Tier 6's cost Upgrade once Docked there) ahead
+ * of that Tier's next-unit purchase, falling back to ratio-based unit buying only
+ * once the Docked Tier's own Upgrades are all owned. Answers "how does pacing look
+ * for a completionist who prioritizes owning every reachable Upgrade" rather than
  * "how fast can a purely rational buyer reach the target."
  *
  *   npx tsx scripts/pacing-probe.ts
@@ -26,8 +30,9 @@
  *   npx tsx scripts/pacing-probe.ts --buyAllUpgrades
  */
 import { SECTOR_ALPHA_TIERS, STARTING_CREDITS, UPGRADE_ROSTER } from "../src/sim/data.js";
-import { effectiveUnitYield, effectiveBaseCost, nextUnitCost, collectActiveEffects } from "../src/sim/economy.js";
+import { advanceCycles, collectActiveEffects, effectiveBaseCost, effectiveUnitYield, nextUnitCost } from "../src/sim/economy.js";
 import { shardsForLifetimeCredits } from "../src/sim/fold.js";
+import { dockAt, recomputeHighestPlanetUnlocked } from "../src/sim/planets.js";
 import type { RunSaveState } from "../src/sim/types.js";
 
 interface Args {
@@ -52,123 +57,147 @@ function parseArgs(): Args {
 interface PurchaseOption {
   label: string;
   cost: number;
-  /** Immediate Credits/Tick gained if bought now. */
+  /** Immediate Credits/Tick gained if bought now, for the Docked Tier. */
   yieldGain: number;
   apply: () => void;
 }
 
 function simulate(args: Args) {
-  const owned: RunSaveState["modulesOwned"] = [0, 0, 0, 0, 0, 0];
-  const upgradesOwned: string[] = [];
-  let credits = STARTING_CREDITS;
-  let lifetimeCredits = 0;
+  let run: RunSaveState = {
+    credits: STARTING_CREDITS,
+    lifetimeCreditsThisRun: 0,
+    modulesOwned: [0, 0, 0, 0, 0, 0],
+    cycleProgressTicks: [0, 0, 0, 0, 0, 0],
+    upgradesOwned: [],
+    lastTickAtMs: 0,
+    dockedTierNumber: 1,
+    highestPlanetUnlocked: 1,
+  };
 
   const checkpoints = [10, 15, 18, 20, 25, 30].map((min) => ({ atTick: min * 60, printed: false }));
   let reachedTargetAtTick: number | null = null;
 
   const maxTicks = args.maxMinutes * 60;
 
-  for (let tick = 0; tick <= maxTicks; tick++) {
-    // Recomputed from upgradesOwned on every call, not captured once per tick —
-    // an Upgrade bought mid-tick (by either purchase phase below) must affect the
-    // very next yield calculation, not wait until the following tick.
-    const perTickYield = (tierNumber: number) => {
-      const tier = SECTOR_ALPHA_TIERS[tierNumber - 1];
-      if (!tier) throw new Error(`Unknown Tier ${tierNumber}`);
-      const activeEffects = collectActiveEffects(upgradesOwned, []);
-      return effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
-    };
+  // Recomputed from run.upgradesOwned on every call, not captured once per tick —
+  // an Upgrade bought mid-tick (by either purchase phase below) must affect the
+  // very next yield calculation, not wait until the following tick.
+  const perTickYield = (tierNumber: number) => {
+    const tier = SECTOR_ALPHA_TIERS[tierNumber - 1];
+    if (!tier) throw new Error(`Unknown Tier ${tierNumber}`);
+    const activeEffects = collectActiveEffects(run.upgradesOwned, []);
+    return effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
+  };
 
-    // --buyAllUpgrades: grab any affordable, unlocked, unbought Upgrade first
-    // (cheapest first, no ratio comparison — including Tier 6's, which the
-    // ratio-based strategy below would otherwise never touch).
+  for (let tick = 0; tick <= maxTicks; tick++) {
+    const dockedTier = run.dockedTierNumber;
+    const dockedIndex = dockedTier - 1;
+    const tierConfig = SECTOR_ALPHA_TIERS[dockedIndex];
+    if (!tierConfig) throw new Error(`Unknown Docked Tier ${dockedTier}`);
+
+    // --buyAllUpgrades: grab any affordable, unlocked, unbought Upgrade scoped to
+    // the Docked Tier (cheapest first, including Tier 6's cost Upgrade once
+    // Docked there — the ratio-based purchase phase below would otherwise never
+    // touch it).
     if (args.buyAllUpgrades) {
       for (;;) {
         const purchasable = UPGRADE_ROSTER.filter((upgrade) => {
-          if (upgradesOwned.includes(upgrade.id)) return false;
-          const tierNumber = upgrade.effect.kind === "startingCredits" ? null : upgrade.effect.tierScope;
-          if (tierNumber === null || tierNumber === "all") return false; // none in this slice's roster
-          if ((owned[tierNumber - 1] ?? 0) < 1) return false; // locked until >=1 owned, per spec §3
-          return upgrade.costCredits <= credits;
+          if (run.upgradesOwned.includes(upgrade.id)) return false;
+          const tierScope = upgrade.effect.kind === "startingCredits" ? null : upgrade.effect.tierScope;
+          if (tierScope !== dockedTier) return false; // single-Tier-at-a-time: only the Docked Tier's own Upgrades are worth buying now
+          if ((run.modulesOwned[dockedIndex] ?? 0) < 1) return false; // locked until >=1 owned, per spec §3
+          return upgrade.costCredits <= run.credits;
         });
         if (purchasable.length === 0) break;
         purchasable.sort((a, b) => a.costCredits - b.costCredits);
         const cheapest = purchasable[0];
         if (!cheapest) break;
-        credits -= cheapest.costCredits;
-        upgradesOwned.push(cheapest.id);
+        run = { ...run, credits: run.credits - cheapest.costCredits, upgradesOwned: [...run.upgradesOwned, cheapest.id] };
       }
     }
 
-    // Spend everything else affordable, best-ratio-first, until nothing affordable is left.
+    // Spend everything else affordable on the Docked Tier, best-ratio-first,
+    // until nothing affordable is left.
     for (;;) {
+      const activeEffects = collectActiveEffects(run.upgradesOwned, []);
       const options: PurchaseOption[] = [];
-      const activeEffects = collectActiveEffects(upgradesOwned, []);
 
-      for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
-        const tierNumber = i + 1;
-        const tier = SECTOR_ALPHA_TIERS[i];
-        if (!tier) continue;
-        const effectiveBase = effectiveBaseCost(tierNumber, tier.baseCost, activeEffects);
-        const cost = nextUnitCost(effectiveBase, owned[i] ?? 0);
-        options.push({
-          label: `Tier ${tierNumber} unit`,
-          cost,
-          yieldGain: perTickYield(tierNumber),
-          apply: () => {
-            owned[i] = (owned[i] ?? 0) + 1;
-          },
-        });
-      }
+      const effectiveBase = effectiveBaseCost(dockedTier, tierConfig.baseCost, activeEffects);
+      const unitCost = nextUnitCost(effectiveBase, run.modulesOwned[dockedIndex] ?? 0);
+      options.push({
+        label: `Tier ${dockedTier} unit`,
+        cost: unitCost,
+        yieldGain: perTickYield(dockedTier),
+        apply: () => {
+          const modulesOwned = [...run.modulesOwned] as RunSaveState["modulesOwned"];
+          modulesOwned[dockedIndex] = (modulesOwned[dockedIndex] ?? 0) + 1;
+          run = { ...run, modulesOwned };
+        },
+      });
 
       if (!args.buyAllUpgrades) {
         for (const upgrade of UPGRADE_ROSTER) {
-          if (upgradesOwned.includes(upgrade.id)) continue;
+          if (run.upgradesOwned.includes(upgrade.id)) continue;
           if (upgrade.effect.kind !== "yieldMultiplier") continue; // Tier 6's cost Upgrade has no Yield-per-Credit — see header
-          const tierNumber = upgrade.effect.tierScope;
-          if (tierNumber === "all") continue; // none in this slice's roster, but guard anyway
-          if ((owned[tierNumber - 1] ?? 0) < 1) continue; // locked until >=1 owned, per spec §3
-          const currentTierYield = (owned[tierNumber - 1] ?? 0) * perTickYield(tierNumber);
+          if (upgrade.effect.tierScope !== dockedTier) continue; // single-Tier-at-a-time: only the Docked Tier's own Upgrade is reachable value right now
+          if ((run.modulesOwned[dockedIndex] ?? 0) < 1) continue; // locked until >=1 owned, per spec §3
+          const currentTierYield = (run.modulesOwned[dockedIndex] ?? 0) * perTickYield(dockedTier);
           const yieldGain = currentTierYield * (upgrade.effect.magnitude - 1);
           options.push({
             label: upgrade.id,
             cost: upgrade.costCredits,
             yieldGain,
-            apply: () => upgradesOwned.push(upgrade.id),
+            apply: () => {
+              run = { ...run, upgradesOwned: [...run.upgradesOwned, upgrade.id] };
+            },
           });
         }
       }
 
-      const affordable = options.filter((o) => o.cost <= credits && o.cost > 0);
+      const affordable = options.filter((o) => o.cost <= run.credits && o.cost > 0);
       if (affordable.length === 0) break;
 
       affordable.sort((a, b) => b.yieldGain / b.cost - a.yieldGain / a.cost);
       const best = affordable[0];
       if (!best) break;
 
-      credits -= best.cost;
+      const cost = best.cost;
       best.apply();
+      run = { ...run, credits: run.credits - cost };
     }
 
-    const totalPerTick = owned.reduce((sum, count, i) => {
-      const tierNumber = i + 1;
-      return sum + count * perTickYield(tierNumber);
-    }, 0);
-    credits += totalPerTick;
-    lifetimeCredits += totalPerTick;
+    // Production accrues to the Tier that was actually Docked this Tick, before
+    // any redock below takes effect — a Tier bought into this Tick still gets
+    // its share of this Tick's production, mirroring the live engine where
+    // buy-then-produce happen within the same Tick (tickEngine.ts).
+    const activeEffects = collectActiveEffects(run.upgradesOwned, []);
+    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, dockedTier);
+    const lifetimeCreditsThisRun = run.lifetimeCreditsThisRun + creditsEarned;
+    run = { ...run, credits: run.credits + creditsEarned, cycleProgressTicks, lifetimeCreditsThisRun };
 
-    if (reachedTargetAtTick === null && lifetimeCredits >= args.target) {
+    // Module purchases aren't Docked-gated, but redocking is only worth doing
+    // once the Docked Tier's own Planet unlock has advanced — mirrors
+    // store.ts:buyModule's recompute-then-dock pattern. Single-Tier-at-a-time:
+    // once the next Planet is reachable, the Mothership moves on and never
+    // looks back.
+    const highestPlanetUnlocked = recomputeHighestPlanetUnlocked(run);
+    run = { ...run, highestPlanetUnlocked };
+    if (highestPlanetUnlocked > dockedTier) {
+      run = dockAt(run, highestPlanetUnlocked);
+    }
+
+    if (reachedTargetAtTick === null && lifetimeCreditsThisRun >= args.target) {
       reachedTargetAtTick = tick;
     }
 
     for (const checkpoint of checkpoints) {
       if (!checkpoint.printed && tick === checkpoint.atTick) {
         checkpoint.printed = true;
-        const shards = shardsForLifetimeCredits(lifetimeCredits);
+        const shards = shardsForLifetimeCredits(lifetimeCreditsThisRun);
         console.log(
-          `t=${(tick / 60).toFixed(0).padStart(2)}min  lifetimeCredits=${lifetimeCredits.toFixed(0).padStart(9)}  ` +
-            `credits=${credits.toFixed(0).padStart(9)}  modulesOwned=[${owned.join(",")}]  ` +
-            `upgradesOwned=${upgradesOwned.length}  shardsIfFoldNow=${shards}`,
+          `t=${(tick / 60).toFixed(0).padStart(2)}min  lifetimeCredits=${lifetimeCreditsThisRun.toFixed(0).padStart(9)}  ` +
+            `credits=${run.credits.toFixed(0).padStart(9)}  dockedTier=${run.dockedTierNumber}  ` +
+            `modulesOwned=[${run.modulesOwned.join(",")}]  upgradesOwned=${run.upgradesOwned.length}  shardsIfFoldNow=${shards}`,
         );
       }
     }
