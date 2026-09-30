@@ -15,7 +15,7 @@ export type UpgradePurchaseError =
 function isUnlocked(run: RunSaveState, effect: UpgradeEffect): boolean {
   if (effect.kind === "startingCredits") return true;
   if (effect.tierScope === "all") return true;
-  const owned = run.generatorsOwned[effect.tierScope - 1] ?? 0;
+  const owned = run.modulesOwned[effect.tierScope - 1] ?? 0;
   return owned >= 1;
 }
 

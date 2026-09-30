@@ -9,14 +9,14 @@ import { SECTOR_ALPHA_TIERS } from "./data";
 // the simplest case, equivalent to the old continuous-payout behavior.
 const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
-  run.generatorsOwned = [10, 0, 0, 0, 0, 0];
+  run.modulesOwned = [10, 0, 0, 0, 0, 0];
   return run;
 };
 
 // Tier 2's cycleLengthTicks is 2 — needs two Ticks to complete one cycle.
 const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
-  run.generatorsOwned = [0, 5, 0, 0, 0, 0];
+  run.modulesOwned = [0, 5, 0, 0, 0, 0];
   return run;
 };
 
@@ -32,7 +32,7 @@ describe("advanceTicks", () => {
   it("pays out a Tier whose cycle completes exactly on this Tick", () => {
     const run = TIER1_ONLY_RUN();
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const expectedPayout = run.generatorsOwned[0] * tier1.unitYield * tier1.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks;
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
 
@@ -56,7 +56,7 @@ describe("advanceTicks", () => {
   it("pays out once accumulated progress crosses the cycle length", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const expectedPayout = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
 
     const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
     const second = advanceTicks(first.run, [], run.lastTickAtMs + 2 * TICK_MS);
@@ -70,7 +70,7 @@ describe("advanceTicks", () => {
   it("pays out multiple completed cycles in one call spanning several Ticks", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const payoutPerCycle = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
 
     // 5 elapsed Ticks over a 2-Tick cycle: 2 full cycles complete, 1 Tick carries forward.
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
@@ -85,7 +85,7 @@ describe("advanceTicks", () => {
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
 
     const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS); // 1 of 2 Ticks in
-    const boosted = { ...first.run, generatorsOwned: [0, 20, 0, 0, 0, 0] as typeof run.generatorsOwned };
+    const boosted = { ...first.run, modulesOwned: [0, 20, 0, 0, 0, 0] as typeof run.modulesOwned };
     const second = advanceTicks(boosted, [], run.lastTickAtMs + 2 * TICK_MS); // cycle completes
 
     const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks;
@@ -118,7 +118,7 @@ describe("advanceTicks", () => {
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
     const effects = collectActiveEffects(["tier1-yield"], ["meta-yield-all"]);
     const boostedYield = tier1.unitYield * 1.5 * 1.1; // tier1-yield (1.5x) * meta-yield-all (1.1x)
-    const expectedPayout = run.generatorsOwned[0] * boostedYield * tier1.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[0] * boostedYield * tier1.cycleLengthTicks;
 
     const { result } = advanceTicks(run, effects, run.lastTickAtMs + TICK_MS);
 
@@ -145,7 +145,7 @@ describe("advanceTicks", () => {
     // 1 more Tick passes while "offline" — exactly completes the in-flight cycle
     // (1 of 2 Ticks already in, + 1 more = the full 2-Tick cycle, 0 remainder).
     const offline = applyOfflineProgress(midCycle.run, [], midCycle.run.lastTickAtMs + TICK_MS);
-    const expectedOfflinePayout = run.generatorsOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const expectedOfflinePayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
     expect(offline.result.creditsEarned).toBeCloseTo(expectedOfflinePayout, 10);
 
     // One more live Tick immediately after: nothing new has accumulated, so this

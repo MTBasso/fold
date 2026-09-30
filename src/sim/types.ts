@@ -34,11 +34,15 @@ export interface MetaUpgradeConfig {
 export interface RunSaveState {
   credits: number;
   lifetimeCreditsThisRun: number; // feeds the Fold formula
-  generatorsOwned: [number, number, number, number, number, number]; // indexed by Tier
+  modulesOwned: [number, number, number, number, number, number]; // indexed by Tier
   /** Elapsed Ticks within each Tier's current production cycle — one shared bar per Tier. */
   cycleProgressTicks: [number, number, number, number, number, number];
   upgradesOwned: string[]; // Upgrade ids purchased this Run
   lastTickAtMs: number; // epoch ms, for offline-progress calc on load
+  /** 1-indexed. Which Planet the Mothership currently occupies; only this Tier produces Credits. */
+  dockedTierNumber: number;
+  /** 1-indexed, sequential. Highest Planet reached so far — never regresses. */
+  highestPlanetUnlocked: number;
 }
 
 export interface MetaSaveState {

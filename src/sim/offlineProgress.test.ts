@@ -15,7 +15,7 @@ const ZERO_PROGRESS: RunSaveState["cycleProgressTicks"] = [0, 0, 0, 0, 0, 0];
  * drift between offline and live Ticks, not just a total-Credits drift.
  */
 function naiveReplay(
-  generatorsOwned: RunSaveState["generatorsOwned"],
+  modulesOwned: RunSaveState["modulesOwned"],
   cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedMs: number,
@@ -25,14 +25,14 @@ function naiveReplay(
   let credits = 0;
   let progress = cycleProgressTicks;
   for (let t = 0; t < ticks; t++) {
-    const step = advanceCycles(generatorsOwned, progress, activeEffects, 1);
+    const step = advanceCycles(modulesOwned, progress, activeEffects, 1);
     credits += step.creditsEarned;
     progress = step.cycleProgressTicks;
   }
   return { creditsEarned: credits, cycleProgressTicks: progress };
 }
 
-const OWNED: RunSaveState["generatorsOwned"] = [12, 6, 3, 1, 0, 0];
+const OWNED: RunSaveState["modulesOwned"] = [12, 6, 3, 1, 0, 0];
 const EFFECTS = collectActiveEffects(["tier1-yield"], ["meta-yield-all"]);
 
 describe("offline progress: closed-form vs. naive Tick-by-Tick replay", () => {

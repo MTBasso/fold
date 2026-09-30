@@ -31,17 +31,17 @@ const styles = {
 };
 
 interface SidebarProps {
-  generatorsOwned: RunSaveState["generatorsOwned"];
+  modulesOwned: RunSaveState["modulesOwned"];
   onSelectTier: (tierNumber: number) => void;
 }
 
-export function Sidebar({ generatorsOwned, onSelectTier }: SidebarProps) {
+export function Sidebar({ modulesOwned, onSelectTier }: SidebarProps) {
   return (
     <div style={styles.sidebar}>
       <div style={styles.sectorLabel}>Sector Alpha</div>
       {SECTOR_ALPHA_TIERS.map((_tier, i) => {
         const tierNumber = i + 1;
-        const unlocked = isTierUnlocked(tierNumber, generatorsOwned);
+        const unlocked = isTierUnlocked(tierNumber, modulesOwned);
         return (
           <div
             key={tierNumber}
@@ -50,7 +50,7 @@ export function Sidebar({ generatorsOwned, onSelectTier }: SidebarProps) {
             onClick={unlocked ? () => onSelectTier(tierNumber) : undefined}
           >
             <span>{unlocked ? `${TIER_ICONS[i]} ${TIER_NAMES[i]}` : "🔒 ???"}</span>
-            <span style={{ color: "var(--text-dim)" }}>{unlocked ? generatorsOwned[i] : ""}</span>
+            <span style={{ color: "var(--text-dim)" }}>{unlocked ? modulesOwned[i] : ""}</span>
           </div>
         );
       })}

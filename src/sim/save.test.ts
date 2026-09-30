@@ -20,7 +20,7 @@ describe("save round-trip", () => {
     const run = createDefaultRunState(1_000);
     run.credits = 12_345.5;
     run.lifetimeCreditsThisRun = 500_000;
-    run.generatorsOwned = [12, 6, 3, 1, 0, 0];
+    run.modulesOwned = [12, 6, 3, 1, 0, 0];
     run.upgradesOwned = ["tier1-yield", "tier2-yield"];
     run.lastTickAtMs = 1_700_000_000_000;
 
@@ -48,17 +48,45 @@ describe("migrateEnvelope", () => {
 
   // Real transform-correctness test, per spec.md §10 ("waits until a version 2
   // schema exists" — it now does: v2 added RunSaveState.cycleProgressTicks).
-  it("migrates a v1 save (no cycleProgressTicks) to current, defaulting every Tier to 0 progress", () => {
-    const { cycleProgressTicks, ...v1Run } = createDefaultRunState(1_000);
-    v1Run.generatorsOwned = [12, 6, 3, 1, 0, 0];
+  it("migrates a v1 save (no cycleProgressTicks, generatorsOwned field) all the way to current", () => {
+    const { cycleProgressTicks, modulesOwned, dockedTierNumber, highestPlanetUnlocked, ...rest } = createDefaultRunState(1_000);
+    const v1Run = { ...rest, generatorsOwned: [12, 6, 3, 1, 0, 0] };
     const v1Envelope = { version: 1, run: v1Run, meta: createDefaultMetaState() };
 
     const migrated = migrateEnvelope(v1Envelope);
 
     expect(migrated.version).toBe(SAVE_VERSION);
-    expect((migrated.run as RunSaveState).cycleProgressTicks).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(migrated.run).toMatchObject(v1Run);
-    void cycleProgressTicks; // unused — only destructured to omit it from v1Run
+    const run = migrated.run as RunSaveState;
+    expect(run.cycleProgressTicks).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(run.modulesOwned).toEqual([12, 6, 3, 1, 0, 0]);
+    expect(run.dockedTierNumber).toBe(1);
+    expect(run.highestPlanetUnlocked).toBe(1);
+    void cycleProgressTicks;
+    void modulesOwned;
+    void dockedTierNumber;
+    void highestPlanetUnlocked; // unused — only destructured to omit them from v1Run
+  });
+
+  // spec.md §2: v2 -> v3 renames generatorsOwned -> modulesOwned (straight rename,
+  // same array) and defaults the two new Docking fields to Planet 1, without
+  // disturbing any in-flight cycle progress the v2 save already had.
+  it("migrates a v2 save (generatorsOwned field, no Docking fields) to current", () => {
+    const { modulesOwned, dockedTierNumber, highestPlanetUnlocked, ...rest } = createDefaultRunState(1_000);
+    const v2Run = { ...rest, generatorsOwned: [12, 6, 3, 1, 0, 0], cycleProgressTicks: [0, 1, 3, 0, 0, 0] };
+    const v2Envelope = { version: 2, run: v2Run, meta: createDefaultMetaState() };
+
+    const migrated = migrateEnvelope(v2Envelope);
+
+    expect(migrated.version).toBe(SAVE_VERSION);
+    const run = migrated.run as RunSaveState;
+    expect(run.modulesOwned).toEqual([12, 6, 3, 1, 0, 0]);
+    expect(run.cycleProgressTicks).toEqual([0, 1, 3, 0, 0, 0]);
+    expect(run.dockedTierNumber).toBe(1);
+    expect(run.highestPlanetUnlocked).toBe(1);
+    expect(run).not.toHaveProperty("generatorsOwned");
+    void modulesOwned;
+    void dockedTierNumber;
+    void highestPlanetUnlocked; // unused — only destructured to omit them from v2Run
   });
 
   it("does not silently accept an unrecognized version as current-version data", () => {

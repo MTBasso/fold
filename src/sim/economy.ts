@@ -78,7 +78,7 @@ export interface CycleAdvanceResult {
  * forward in the returned `cycleProgressTicks` rather than paying a prorated amount.
  */
 export function advanceCycles(
-  generatorsOwned: RunSaveState["generatorsOwned"],
+  modulesOwned: RunSaveState["modulesOwned"],
   cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedTicks: number,
@@ -88,7 +88,7 @@ export function advanceCycles(
 
   for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
     const tierConfig = SECTOR_ALPHA_TIERS[i];
-    const owned = generatorsOwned[i] ?? 0;
+    const owned = modulesOwned[i] ?? 0;
     if (!tierConfig || owned === 0) continue;
 
     const cycleLength = tierConfig.cycleLengthTicks;
