@@ -11,7 +11,7 @@ The primary spendable currency, earned by Modules and spent on Modules and Upgra
 _Avoid_: Money, gold, points
 
 **Module**:
-An owned unit installed on the Mothership that produces Credits automatically every Tick, at a quantity-scaled Yield, but only while the Mothership is Docked at its Tier's Planet. Modules are bought, not found.
+An owned unit installed on the Mothership that produces Credits automatically every Tick, at a quantity-scaled Yield, regardless of which Planet the Mothership is Docked at — Docking boosts its Tier's Planet (see Docked) but doesn't gate production. Modules are bought, not found.
 _Avoid_: Generator (retired — see Mothership), building, producer, factory, rig (ambiguous with Mothership; see Mothership)
 
 **Tier**:
@@ -19,7 +19,7 @@ A Module's rank in the production chain (e.g. Drone → Mining Rig → Refinery)
 _Avoid_: Level (reserved for player/account-wide progression, not module rank)
 
 **Mothership**:
-The single, Run-scoped mining ship the player upgrades. It carries all owned Modules but is Docked at exactly one Planet at a time, so only that Planet's Tier produces Credits. Resets on Fold, same as Upgrades.
+The single, Run-scoped mining ship the player upgrades. It carries all owned Modules, which all produce simultaneously; it is Docked at exactly one Planet at a time, boosting that Planet's Tier's production (see Docked). Resets on Fold, same as Upgrades.
 _Avoid_: Rig, mobile mining rig, ship (rig/mobile mining rig are flavor text for the Mothership in conversation, not interchangeable glossary terms)
 
 **Planet**:
@@ -27,15 +27,15 @@ The spatial, map-based representation of a single Tier. One Planet per Tier. A l
 _Avoid_: System, world, node (system is reserved for the whole map — see Sector)
 
 **Docked**:
-The Mothership's current, exclusive location among unlocked Planets. Only the Docked Planet's Tier produces Credits; switching which Planet the Mothership is Docked at is free and instant.
+The Mothership's current, exclusive location among unlocked Planets. Every owned Tier's Modules produce regardless, but the Docked Planet's Tier gets an extra production multiplier (DOCKED_PRODUCTION_BONUS) on top of its own — switching which Planet the Mothership is Docked at is free and instant.
 _Avoid_: Parked, stationed, located
 
 **Yield**:
-The amount of Credits a single Module produces per Tick while Docked at its Tier's Planet, before multipliers are applied.
+The amount of Credits a single Module produces per Tick, before multipliers (its Tier's `productionMultiplier`, the Docked bonus if applicable, and any owned Upgrade effects) are applied.
 _Avoid_: Output, rate (rate implies time is baked in; Yield is per-Tick, Rate is the derived per-second figure shown in the UI)
 
 **Tick**:
-One discrete step of the simulation clock at which the Docked Tier's Modules produce and all timers advance. The UI may render sub-Tick interpolation, but game state only changes on a Tick.
+One discrete step of the simulation clock at which every owned Tier's Modules produce and all timers advance. The UI may render sub-Tick interpolation, but game state only changes on a Tick.
 _Avoid_: Frame, step, cycle
 
 **Upgrade**:

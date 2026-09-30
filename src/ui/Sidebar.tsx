@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { UPGRADE_ROSTER } from "../sim/data";
+import { DOCKED_PRODUCTION_BONUS } from "../sim/economy";
 import { canPurchaseUpgrade } from "../sim/upgrades";
 import type { RunSaveState } from "../sim/types";
 import { fmt } from "./format";
@@ -36,6 +37,7 @@ const styles = {
     borderTop: "1px solid var(--border)",
   },
   head: { display: "flex", alignItems: "center", gap: 8 },
+  dockedBadge: { marginLeft: "auto", fontSize: 9, fontWeight: 700, letterSpacing: "0.04em", color: "var(--cyan)" },
   icon: {
     width: 26,
     height: 26,
@@ -53,7 +55,6 @@ const styles = {
   detailRow: { display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-dim)" },
   cycleTrack: { height: 4, borderRadius: 2, background: "var(--panel)", overflow: "hidden" as const },
   cycleFill: { height: "100%", background: "var(--cyan)", transition: "width 150ms linear" },
-  idle: { fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" as const },
   buy: {
     background: "var(--cyan)",
     color: "#04211c",
@@ -118,6 +119,7 @@ export function Sidebar({ run, moduleRows, onBuyModule, onBuyUpgrade }: SidebarP
                   <div style={styles.head}>
                     <div style={styles.icon}>{TIER_ICONS[i]}</div>
                     <div style={styles.name}>{TIER_NAMES[i]}</div>
+                    {row.isDocked && <div style={styles.dockedBadge}>DOCKED ×{DOCKED_PRODUCTION_BONUS}</div>}
                   </div>
                   <div className="mono" style={styles.detailRow}>
                     <span>Owned</span>
@@ -129,16 +131,13 @@ export function Sidebar({ run, moduleRows, onBuyModule, onBuyUpgrade }: SidebarP
                   </div>
                   <div className="mono rate-figure" style={styles.detailRow}>
                     <span>Contribution</span>
-                    <span>{fmt(row.isDocked ? row.contribution : 0)}/s</span>
+                    <span>{fmt(row.contribution)}/s</span>
                   </div>
-                  {row.owned > 0 &&
-                    (row.isDocked ? (
-                      <div style={styles.cycleTrack}>
-                        <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
-                      </div>
-                    ) : (
-                      <div style={styles.idle}>idle — Dock here to produce</div>
-                    ))}
+                  {row.owned > 0 && (
+                    <div style={styles.cycleTrack}>
+                      <div style={{ ...styles.cycleFill, width: `${Math.min(1, row.cycleProgress) * 100}%` }} />
+                    </div>
+                  )}
                   <button
                     style={row.affordable ? styles.buy : { ...styles.buy, ...styles.buyDisabled }}
                     disabled={!row.affordable}

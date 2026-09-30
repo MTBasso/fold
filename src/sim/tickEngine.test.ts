@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { advanceTicks } from "./tickEngine";
 import { applyOfflineProgress, TICK_MS } from "./offlineProgress";
 import { createDefaultRunState } from "./save";
-import { collectActiveEffects } from "./economy";
+import { collectActiveEffects, DOCKED_PRODUCTION_BONUS } from "./economy";
 import { SECTOR_ALPHA_TIERS } from "./data";
 
 // Tier 1's cycleLengthTicks is 1 (see data.ts), so it pays out every single Tick —
-// the simplest case, equivalent to the old continuous-payout behavior.
+// the simplest case, equivalent to the old continuous-payout behavior. Docked
+// there by default (createDefaultRunState), so its payout carries the Docked bonus.
 const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [10, 0, 0, 0, 0, 0];
@@ -14,7 +15,7 @@ const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
 };
 
 // Tier 2's cycleLengthTicks is 2 — needs two Ticks to complete one cycle.
-// Docked at Tier 2 so it actually produces under exclusive-Docked production (spec §3).
+// Docked at Tier 2, so its payout carries the Docked bonus (ADR 0002).
 const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [0, 5, 0, 0, 0, 0];
@@ -34,7 +35,7 @@ describe("advanceTicks", () => {
   it("pays out a Tier whose cycle completes exactly on this Tick", () => {
     const run = TIER1_ONLY_RUN();
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
 
@@ -58,7 +59,7 @@ describe("advanceTicks", () => {
   it("pays out once accumulated progress crosses the cycle length", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const expectedPayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
 
     const first = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
     const second = advanceTicks(first.run, [], run.lastTickAtMs + 2 * TICK_MS);
@@ -72,7 +73,7 @@ describe("advanceTicks", () => {
   it("pays out multiple completed cycles in one call spanning several Ticks", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
 
     // 5 elapsed Ticks over a 2-Tick cycle: 2 full cycles complete, 1 Tick carries forward.
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
@@ -90,7 +91,7 @@ describe("advanceTicks", () => {
     const boosted = { ...first.run, modulesOwned: [0, 20, 0, 0, 0, 0] as typeof run.modulesOwned };
     const second = advanceTicks(boosted, [], run.lastTickAtMs + 2 * TICK_MS); // cycle completes
 
-    const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks;
+    const expectedPayout = 20 * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
     expect(second.result.creditsEarned).toBeCloseTo(expectedPayout, 10);
   });
 
@@ -120,7 +121,7 @@ describe("advanceTicks", () => {
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
     const effects = collectActiveEffects(["tier1-yield"], ["meta-yield-all"]);
     const boostedYield = tier1.unitYield * 1.5 * 1.1; // tier1-yield (1.5x) * meta-yield-all (1.1x)
-    const expectedPayout = run.modulesOwned[0] * boostedYield * tier1.cycleLengthTicks;
+    const expectedPayout = run.modulesOwned[0] * boostedYield * tier1.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
 
     const { result } = advanceTicks(run, effects, run.lastTickAtMs + TICK_MS);
 
@@ -135,18 +136,28 @@ describe("advanceTicks", () => {
     expect(result.lastTickAtMs).not.toBe(nowMs);
   });
 
-  it("only advances the Docked Tier's cycle — every other owned Tier is left untouched (spec §3)", () => {
+  it("advances every owned Tier's cycle simultaneously, not just the Docked one (ADR 0002)", () => {
     const run = createDefaultRunState(0);
     run.modulesOwned = [10, 5, 3, 0, 0, 0]; // Tiers 1-3 all owned
     run.cycleProgressTicks = [0, 1, 2, 0, 0, 0];
-    run.dockedTierNumber = 2; // only Tier 2 should produce or move
+    run.dockedTierNumber = 2; // Tier 2 gets the Docked bonus; Tiers 1 and 3 still produce, unboosted
 
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 3 * TICK_MS);
 
-    expect(tickResult.creditsEarned).toBeGreaterThan(0); // Tier 2 paid out
-    expect(result.cycleProgressTicks[0]).toBe(0); // Tier 1: frozen, not reset or advanced
-    expect(result.cycleProgressTicks[2]).toBe(2); // Tier 3: frozen, not reset or advanced
-    expect(result.cycleProgressTicks[1]).not.toBe(1); // Tier 2 (Docked): advanced
+    // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles.
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
+    const tier1Payout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 3;
+    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles.
+    const tier2 = SECTOR_ALPHA_TIERS[1]!;
+    const tier2Payout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * DOCKED_PRODUCTION_BONUS;
+    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle with 1 Tick carried forward.
+    const tier3 = SECTOR_ALPHA_TIERS[2]!;
+    const tier3Payout = run.modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1;
+
+    expect(tickResult.creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout, 10);
+    expect(result.cycleProgressTicks[0]).toBe(0);
+    expect(result.cycleProgressTicks[1]).toBe(0);
+    expect(result.cycleProgressTicks[2]).toBe(1); // 1 Tick carried forward into the next cycle
   });
 
   it("does not re-pay a cycle that was already covered by offline progress (regression)", () => {
@@ -161,7 +172,7 @@ describe("advanceTicks", () => {
     // 1 more Tick passes while "offline" — exactly completes the in-flight cycle
     // (1 of 2 Ticks already in, + 1 more = the full 2-Tick cycle, 0 remainder).
     const offline = applyOfflineProgress(midCycle.run, [], midCycle.run.lastTickAtMs + TICK_MS);
-    const expectedOfflinePayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks;
+    const expectedOfflinePayout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * DOCKED_PRODUCTION_BONUS;
     expect(offline.result.creditsEarned).toBeCloseTo(expectedOfflinePayout, 10);
 
     // One more live Tick immediately after: nothing new has accumulated, so this

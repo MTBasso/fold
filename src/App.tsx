@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
-import { collectActiveEffects, effectiveUnitYield } from "./sim/economy";
+import { collectActiveEffects, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
 import { Sidebar, type ModuleRow } from "./ui/Sidebar";
 import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
@@ -72,8 +72,11 @@ export default function App() {
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
   const dockedTier = SECTOR_ALPHA_TIERS[run.dockedTierNumber - 1];
-  const ratePerSecond = dockedTier
-    ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) * effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects)
+  const ratePerSecond = totalRatePerSecond(run.modulesOwned, run.dockedTierNumber, activeEffects);
+  const dockedRatePerSecond = dockedTier
+    ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) *
+      effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects) *
+      effectivePlanetMultiplier(dockedTier, true)
     : 0;
 
   const handleConfirmFold = () => {
@@ -85,14 +88,15 @@ export default function App() {
     const tierNumber = i + 1;
     const owned = run.modulesOwned[i] ?? 0;
     const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
+    const isDocked = tierNumber === run.dockedTierNumber;
     return {
       tierNumber,
       owned,
       nextCost,
-      contribution: owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects),
+      contribution: owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked),
       cycleProgress: (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks,
       cycleLengthTicks: tier.cycleLengthTicks,
-      isDocked: tierNumber === run.dockedTierNumber,
+      isDocked,
       affordable: run.credits >= nextCost,
     };
   });
@@ -116,7 +120,7 @@ export default function App() {
           <PlanetMap
             dockedTierNumber={run.dockedTierNumber}
             highestPlanetUnlocked={run.highestPlanetUnlocked}
-            dockedRatePerSecond={ratePerSecond}
+            dockedRatePerSecond={dockedRatePerSecond}
             onDock={dock}
           />
         </div>

@@ -1,6 +1,6 @@
 # 0001: Mothership production is exclusive to the Docked Planet
 
-Status: accepted
+Status: superseded by [ADR 0002](0002-simultaneous-planet-production.md)
 
 The pre-Mothership economy ran all 6 Tiers in parallel every Tick
 (`economy.ts:advanceCycles` summed every Tier unconditionally). Introducing

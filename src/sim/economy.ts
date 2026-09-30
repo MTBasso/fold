@@ -4,7 +4,7 @@
 // is always derived, never stored" rule, extended to yield/cost multipliers).
 
 import { META_UPGRADE_ROSTER, SECTOR_ALPHA_TIERS, UPGRADE_ROSTER } from "./data";
-import type { RunSaveState, UpgradeEffect } from "./types";
+import type { RunSaveState, TierConfig, UpgradeEffect } from "./types";
 
 interface HasEffect {
   id: string;
@@ -61,6 +61,18 @@ export function startingCreditsBonus(activeEffects: readonly UpgradeEffect[]): n
   return activeEffects.reduce((sum, effect) => (effect.kind === "startingCredits" ? sum + effect.magnitude : sum), 0);
 }
 
+/**
+ * Extra multiplier applied only to whichever Planet the Mothership is currently
+ * Docked at — see ADR 0002. Keeps docking a meaningful choice now that every
+ * Planet produces simultaneously, rather than an on/off switch.
+ */
+export const DOCKED_PRODUCTION_BONUS = 3;
+
+/** A Tier's own `productionMultiplier` (data.ts), boosted by DOCKED_PRODUCTION_BONUS if it's the Docked Planet. */
+export function effectivePlanetMultiplier(tierConfig: Pick<TierConfig, "productionMultiplier">, isDocked: boolean): number {
+  return tierConfig.productionMultiplier * (isDocked ? DOCKED_PRODUCTION_BONUS : 1);
+}
+
 export interface CycleAdvanceResult {
   creditsEarned: number;
   cycleProgressTicks: RunSaveState["cycleProgressTicks"];
@@ -73,10 +85,11 @@ export interface CycleAdvanceResult {
  * `elapsedTicks` completes. O(Tiers), not O(elapsedTicks): still a closed-form
  * calculation, not a replay, however large `elapsedTicks` is.
  *
- * Production is exclusive to the Docked Tier (spec.md §3): only index
- * `dockedTierNumber - 1` accrues `elapsedTicks`. Every other Tier's
- * `cycleProgressTicks` entry is left untouched — frozen, not reset — so
- * redocking later resumes exactly where that Tier's cycle left off.
+ * Every owned Tier produces simultaneously (ADR 0002, superseding ADR 0001):
+ * each Tier accrues `elapsedTicks` toward its own cycle, weighted by
+ * `effectivePlanetMultiplier` — the Docked Tier's multiplier includes
+ * DOCKED_PRODUCTION_BONUS on top of its own `productionMultiplier`, every other
+ * owned Tier keeps producing at its base multiplier instead of sitting idle.
  */
 export function advanceCycles(
   modulesOwned: RunSaveState["modulesOwned"],
@@ -88,21 +101,42 @@ export function advanceCycles(
   let creditsEarned = 0;
   const nextProgress = [...cycleProgressTicks] as RunSaveState["cycleProgressTicks"];
 
-  const i = dockedTierNumber - 1;
-  const tierConfig = SECTOR_ALPHA_TIERS[i];
-  const owned = modulesOwned[i] ?? 0;
+  for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
+    const tierConfig = SECTOR_ALPHA_TIERS[i];
+    const owned = modulesOwned[i] ?? 0;
+    if (!tierConfig || owned === 0) continue;
 
-  if (tierConfig && owned > 0) {
     const cycleLength = tierConfig.cycleLengthTicks;
     const progress = (nextProgress[i] ?? 0) + elapsedTicks;
     const completedCycles = Math.floor(progress / cycleLength);
 
     if (completedCycles > 0) {
-      const yieldPerTick = effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects);
+      const isDocked = i + 1 === dockedTierNumber;
+      const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
+      const yieldPerTick = effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier;
       creditsEarned += owned * yieldPerTick * cycleLength * completedCycles;
     }
     nextProgress[i] = progress - completedCycles * cycleLength;
   }
 
   return { creditsEarned, cycleProgressTicks: nextProgress };
+}
+
+/**
+ * Sum of every owned Tier's current per-Tick rate (credits/s, since 1 Tick = 1s) —
+ * what the UI shows as the total production rate. Mirrors advanceCycles's
+ * per-Tier weighting without the cycle-chunking, since a rate display doesn't
+ * need to wait for a full cycle to complete.
+ */
+export function totalRatePerSecond(modulesOwned: RunSaveState["modulesOwned"], dockedTierNumber: number, activeEffects: readonly UpgradeEffect[]): number {
+  let rate = 0;
+  for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
+    const tierConfig = SECTOR_ALPHA_TIERS[i];
+    const owned = modulesOwned[i] ?? 0;
+    if (!tierConfig || owned === 0) continue;
+    const isDocked = i + 1 === dockedTierNumber;
+    const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
+    rate += owned * effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier;
+  }
+  return rate;
 }

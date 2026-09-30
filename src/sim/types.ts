@@ -11,6 +11,13 @@ export interface TierConfig {
    * see ticket #2's resolution on the wayfinder map (#1).
    */
   cycleLengthTicks: number;
+  /**
+   * Per-Planet production multiplier, applied on top of `unitYield` in
+   * `economy.ts:advanceCycles` — see ADR 0002. Distinct from the Docked bonus
+   * (`DOCKED_PRODUCTION_BONUS`), which applies only to whichever Planet the
+   * Mothership currently occupies.
+   */
+  productionMultiplier: number;
 }
 
 export type UpgradeEffect =

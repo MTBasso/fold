@@ -18,13 +18,17 @@ export const SAVE_VERSION = 3;
 // cycleLengthTicks is a placeholder pending the dedicated tuning ticket (wayfinder
 // map #1's "Not yet specified" — the model itself is settled by ticket #2, the
 // actual per-Tier seconds are not).
+// productionMultiplier is a neutral 1 on every Planet for this initial pass (ADR
+// 0002) — introduces the per-Planet lever without re-tuning the curve yet; the
+// Docked bonus (economy.ts's DOCKED_PRODUCTION_BONUS) is what currently
+// differentiates Planets. Retuning individual Planets' multipliers is future work.
 export const SECTOR_ALPHA_TIERS: readonly TierConfig[] = [
-  { baseCost: 10, unitYield: 0.25, cycleLengthTicks: 1 }, // retuned from 0.5 — see spec.md §11
-  { baseCost: 80, unitYield: 3, cycleLengthTicks: 2 },
-  { baseCost: 640, unitYield: 18, cycleLengthTicks: 4 },
-  { baseCost: 5_120, unitYield: 108, cycleLengthTicks: 6 },
-  { baseCost: 40_960, unitYield: 648, cycleLengthTicks: 10 },
-  { baseCost: 327_680, unitYield: 3_888, cycleLengthTicks: 15 }, // ⚠ hand-tune target — spec §11
+  { baseCost: 10, unitYield: 0.25, cycleLengthTicks: 1, productionMultiplier: 1 }, // retuned from 0.5 — see spec.md §11
+  { baseCost: 80, unitYield: 3, cycleLengthTicks: 2, productionMultiplier: 1 },
+  { baseCost: 640, unitYield: 18, cycleLengthTicks: 4, productionMultiplier: 1 },
+  { baseCost: 5_120, unitYield: 108, cycleLengthTicks: 6, productionMultiplier: 1 },
+  { baseCost: 40_960, unitYield: 648, cycleLengthTicks: 10, productionMultiplier: 1 },
+  { baseCost: 327_680, unitYield: 3_888, cycleLengthTicks: 15, productionMultiplier: 1 }, // ⚠ hand-tune target — spec §11
 ];
 
 // tierScope is 1-indexed (Tier 1 through Tier 6), matching spec §3's own notation —
