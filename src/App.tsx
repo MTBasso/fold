@@ -49,7 +49,7 @@ export default function App() {
     saveNow,
     startEngine,
     stopEngine,
-    buyGenerator,
+    buyModule,
     buyUpgrade,
     buyMetaUpgrade,
     fold,
@@ -132,7 +132,7 @@ export default function App() {
                     cycleProgress={cycleProgress}
                     cycleLengthTicks={tier.cycleLengthTicks}
                     affordable={run.credits >= nextCost}
-                    onBuy={() => buyGenerator(tierNumber)}
+                    onBuy={() => buyModule(tierNumber)}
                     upgrade={upgrade}
                     upgradeOwned={upgrade ? run.upgradesOwned.includes(upgrade.id) : false}
                     upgradeBuyable={upgrade ? canPurchaseUpgrade(run, upgrade.id) === null : false}

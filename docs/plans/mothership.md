@@ -32,8 +32,8 @@ file for the full list. Not re-derived here:
 ## Status
 
 1. Data model & save migration: merged
-2. Exclusive Docked production: built on `mothership/step-2-exclusive-production`
-3. Docking (`planets.ts` + store wiring): not started
+2. Exclusive Docked production: merged
+3. Docking (`planets.ts` + store wiring): merged
 4. Planet map UI: not started
 5. Pacing-probe adaptation: not started
 
