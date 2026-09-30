@@ -43,7 +43,7 @@ grilling round that followed:
 
 ## Status
 1. Idle row: click-to-arm, hover/focus, empty track: merged
-2. Automated bar: magenta fill, fast-cycle stripe, badge-on-bar: built on ui/automated-bar-treatment
+2. Automated bar: magenta fill, fast-cycle stripe, badge-on-bar: merged
 
 ## Steps
 
