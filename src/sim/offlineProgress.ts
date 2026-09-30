@@ -19,6 +19,8 @@ export interface OfflineProgressResult {
   cappedElapsedMs: number;
   /** Each Tier's production-cycle progress after the offline span, carried forward. */
   cycleProgressTicks: RunSaveState["cycleProgressTicks"];
+  /** Tiers whose cycle completed during the offline span are flipped back to unarmed. */
+  armedTiers: RunSaveState["armedTiers"];
 }
 
 export function computeOfflineProgress(
@@ -27,28 +29,35 @@ export function computeOfflineProgress(
   activeEffects: readonly UpgradeEffect[],
   elapsedMs: number,
   dockedTierNumber: number,
+  armedTiers: RunSaveState["armedTiers"],
 ): OfflineProgressResult {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const elapsedTicks = Math.floor(cappedElapsedMs / TICK_MS);
-  const { creditsEarned, cycleProgressTicks: nextCycleProgressTicks } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber);
+  const {
+    creditsEarned,
+    cycleProgressTicks: nextCycleProgressTicks,
+    armedTiers: nextArmedTiers,
+  } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber, armedTiers);
   return {
     creditsEarned,
     elapsedTicks,
     cappedElapsedMs,
     cycleProgressTicks: nextCycleProgressTicks,
+    armedTiers: nextArmedTiers,
   };
 }
 
 /** Applies offline progress to a loaded Run, per spec §6 — used once, on load. */
 export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly UpgradeEffect[], nowMs: number): { run: RunSaveState; result: OfflineProgressResult } {
   const elapsedMs = Math.max(0, nowMs - run.lastTickAtMs);
-  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs, run.dockedTierNumber);
+  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs, run.dockedTierNumber, run.armedTiers);
   return {
     run: {
       ...run,
       credits: run.credits + result.creditsEarned,
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + result.creditsEarned,
       cycleProgressTicks: result.cycleProgressTicks,
+      armedTiers: result.armedTiers,
       lastTickAtMs: nowMs,
     },
     result,

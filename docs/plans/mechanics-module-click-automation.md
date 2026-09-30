@@ -42,9 +42,31 @@ grilling round that followed — not re-derived here:
   for the next `judge-ui` session (`docs/reviews/ui-notes-queued.md`); this plan only
   wires the underlying `producing`/`autoProduce`-owned booleans a future UI needs.
 
+**2026-09-30, mid-step-1 addendum** (Matheus, direct chat feedback during step 1's
+review, not a re-run of grilling — small enough to settle in chat): two changes to
+F1b as originally decided above, both implemented as part of step 1 rather than a
+separate step since they're inseparable from the armed-state mechanic itself:
+- **Arming is single-use, not persistent-until-Fold.** F1b's "stays armed until Fold"
+  is superseded: a Tier now completes *at most one* production cycle per click, then
+  flips back to unarmed and needs a fresh click — even across a long offline span
+  (caps at one cycle's payout, never "however many cycles the elapsed time would
+  fit"). This is what actually makes clicking a recurring action instead of a one-time
+  toggle per Tier per Run; a Tier's `autoProduce` Upgrade (step 2) is what removes the
+  need to keep re-arming, by never letting the Tier go unarmed in the first place —
+  without this change, buying that Upgrade would have had no offline-catchup
+  advantage over just clicking once early and forgetting about it, since F1b's
+  original "stays armed forever" already got you full offline production for free.
+- **Cycle speed scales with owned count** (AdCap's own milestone scheme, not
+  something F1-F6 considered): every 25 units owned halves a Tier's cycle
+  *duration*, stacking, floored at 1 Tick (`cycleSpeedMultiplier`/`effectiveCycleLength`
+  in `economy.ts`). The payout per completed cycle stays pinned to the Tier's base
+  `cycleLengthTicks` — the milestone shortens the wait, not the reward — so this is a
+  genuine throughput increase once a Tier is automated (more fixed-size payouts per
+  real second), and mostly a click-cadence improvement while manually re-arming.
+
 ## Status
 
-1. Sim: armed state + click-to-produce gating: not started
+1. Sim: armed state + click-to-produce gating: built on `mechanics/step-1-armed-click`
 2. Sim: automation effect + Planet resources: not started
 3. UI: Planet identity + click/arm affordance: not started
 4. Pacing retune pass: not started
@@ -61,12 +83,20 @@ grilling round that followed — not re-derived here:
    stays 0 both live and offline per F2b), `src/store.ts` (new `armTier(tierNumber)`
    action), `src/ui/Sidebar.tsx` (a click-to-arm button/state on an unarmed owned Tier
    row; expose the `producing` boolean so step 3/judge-ui can build on it without
-   another sim change). Done when: a migrated v3 save's already-owned Tiers keep
-   producing untouched; a brand-new Tier purchase (owned 0→1) starts unarmed and earns
-   nothing, live or offline, until clicked — matches F1b/F2b. Checked by: `npm test`
-   (new cases in `economy.test.ts`, `tickEngine.test.ts`, `offlineProgress.test.ts`,
-   `save.test.ts`'s v3→v4 migration), `npx tsc --noEmit`, `live` click-through in
-   `npm run dev`.
+   another sim change). Per the 2026-09-30 mid-step addendum above, also touches:
+   arming is single-use (`advanceCycles` caps at one completed cycle per armed
+   session, then disarms — live and offline, no "however many cycles fit" for a
+   long offline span) and `cycleSpeedMultiplier`/`effectiveCycleLength` (every 25
+   owned halves a Tier's cycle duration, floored at 1 Tick; payout size stays
+   pinned to the base `cycleLengthTicks`), both in `economy.ts` and threaded through
+   `totalRatePerSecond` and `App.tsx`'s Sidebar row calc. Done when: a migrated v3
+   save's already-owned Tiers keep producing untouched; a brand-new Tier purchase
+   (owned 0→1) starts unarmed and earns nothing, live or offline, until clicked;
+   a Tier disarms the instant its cycle completes, requiring a fresh click for the
+   next one; a Tier's cycle completes faster once owned crosses a 25-unit
+   milestone. Checked by: `npm test` (new cases in `economy.test.ts`,
+   `tickEngine.test.ts`, `offlineProgress.test.ts`, `save.test.ts`'s v3→v4
+   migration), `npx tsc --noEmit`, `live` click-through in `npm run dev`.
 
 2. **Sim: automation effect + Planet resources.** Branch: `mechanics/step-2-automation-resources`.
    Needs: step 1. Touches: `src/sim/types.ts` (`UpgradeEffect` gains

@@ -89,6 +89,22 @@ describe("migrateEnvelope", () => {
     void highestPlanetUnlocked; // unused — only destructured to omit them from v2Run
   });
 
+  // Migration rule (plan decision, not in the original review): a v3 save's
+  // already-owned Tiers are grandfathered in as armed, so existing players don't
+  // lose production they already have. Owned-but-zero Tiers stay unarmed.
+  it("migrates a v3 save (no armedTiers field) to current, arming already-owned Tiers", () => {
+    const { armedTiers, ...rest } = createDefaultRunState(1_000);
+    const v3Run = { ...rest, modulesOwned: [12, 6, 0, 1, 0, 0] as RunSaveState["modulesOwned"] };
+    const v3Envelope = { version: 3, run: v3Run, meta: createDefaultMetaState() };
+
+    const migrated = migrateEnvelope(v3Envelope);
+
+    expect(migrated.version).toBe(SAVE_VERSION);
+    const run = migrated.run as RunSaveState;
+    expect(run.armedTiers).toEqual([true, true, false, true, false, false]);
+    void armedTiers; // unused — only destructured to omit it from v3Run
+  });
+
   it("does not silently accept an unrecognized version as current-version data", () => {
     const staleEnvelope = { version: 0, run: {}, meta: {} };
     expect(() => migrateEnvelope(staleEnvelope)).toThrow(/no migration path/i);

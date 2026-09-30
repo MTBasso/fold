@@ -11,6 +11,7 @@ import { SECTOR_ALPHA_TIERS } from "./data";
 const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [10, 0, 0, 0, 0, 0];
+  run.armedTiers = [true, false, false, false, false, false];
   return run;
 };
 
@@ -20,6 +21,7 @@ const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [0, 5, 0, 0, 0, 0];
   run.dockedTierNumber = 2;
+  run.armedTiers = [false, true, false, false, false, false];
   return run;
 };
 
@@ -70,17 +72,20 @@ describe("advanceTicks", () => {
     expect(second.run.cycleProgressTicks[1]).toBe(0);
   });
 
-  it("pays out multiple completed cycles in one call spanning several Ticks", () => {
+  it("caps at exactly one cycle's payout even when elapsed Ticks span several cycles, and disarms (single-use arm addendum)", () => {
     const run = TIER2_ONLY_RUN();
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
     const payoutPerCycle = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
 
-    // 5 elapsed Ticks over a 2-Tick cycle: 2 full cycles complete, 1 Tick carries forward.
+    // 5 elapsed Ticks over a 2-Tick cycle: under the old always-armed model this
+    // would complete 2 full cycles — now the Tier disarms after the first
+    // completed cycle, so the remaining 3 Ticks' worth of progress is discarded.
     const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 5 * TICK_MS);
 
     expect(tickResult.elapsedTicks).toBe(5);
-    expect(tickResult.creditsEarned).toBeCloseTo(payoutPerCycle * 2, 10);
-    expect(result.cycleProgressTicks[1]).toBe(1);
+    expect(tickResult.creditsEarned).toBeCloseTo(payoutPerCycle, 10);
+    expect(result.cycleProgressTicks[1]).toBe(0);
+    expect(result.armedTiers[1]).toBe(false);
   });
 
   it("reads owned count at completion time, so buying mid-cycle boosts the in-flight payout", () => {
@@ -136,28 +141,27 @@ describe("advanceTicks", () => {
     expect(result.lastTickAtMs).not.toBe(nowMs);
   });
 
-  it("advances every owned Tier's cycle simultaneously, not just the Docked one (ADR 0002)", () => {
+  it("advances every owned, armed Tier's cycle simultaneously, not just the Docked one (ADR 0002)", () => {
     const run = createDefaultRunState(0);
     run.modulesOwned = [10, 5, 3, 0, 0, 0]; // Tiers 1-3 all owned
     run.cycleProgressTicks = [0, 1, 2, 0, 0, 0];
+    run.armedTiers = [true, true, true, false, false, false];
     run.dockedTierNumber = 2; // Tier 2 gets the Docked bonus; Tiers 1 and 3 still produce, unboosted
 
-    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 3 * TICK_MS);
+    // 1 elapsed Tick: Tier1 (length 1, progress 0->1) and Tier2 (length 2,
+    // progress 1->2) both complete; Tier3 (length 4, progress 2->3) doesn't yet.
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
 
-    // Tier 1 (cycleLength 1): 0 + 3 Ticks = 3 whole cycles, unboosted (not Docked).
     const tier1 = SECTOR_ALPHA_TIERS[0]!;
-    const tier1Payout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * 3 * effectivePlanetMultiplier(tier1, false);
-    // Tier 2 (Docked, cycleLength 2): 1 + 3 Ticks = 4, exactly 2 whole cycles, boosted.
+    const tier1Payout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, false);
     const tier2 = SECTOR_ALPHA_TIERS[1]!;
-    const tier2Payout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * 2 * effectivePlanetMultiplier(tier2, true);
-    // Tier 3 (cycleLength 4): 2 + 3 Ticks = 5, 1 whole cycle with 1 Tick carried forward, unboosted.
-    const tier3 = SECTOR_ALPHA_TIERS[2]!;
-    const tier3Payout = run.modulesOwned[2] * tier3.unitYield * tier3.cycleLengthTicks * 1 * effectivePlanetMultiplier(tier3, false);
+    const tier2Payout = run.modulesOwned[1] * tier2.unitYield * tier2.cycleLengthTicks * effectivePlanetMultiplier(tier2, true);
 
-    expect(tickResult.creditsEarned).toBeCloseTo(tier1Payout + tier2Payout + tier3Payout, 10);
+    expect(tickResult.creditsEarned).toBeCloseTo(tier1Payout + tier2Payout, 10);
     expect(result.cycleProgressTicks[0]).toBe(0);
     expect(result.cycleProgressTicks[1]).toBe(0);
-    expect(result.cycleProgressTicks[2]).toBe(1); // 1 Tick carried forward into the next cycle
+    expect(result.cycleProgressTicks[2]).toBe(3); // Tier 3 not yet complete — progress carried forward
+    expect(result.armedTiers).toEqual([false, false, true, false, false, false]);
   });
 
   it("does not re-pay a cycle that was already covered by offline progress (regression)", () => {
@@ -179,5 +183,28 @@ describe("advanceTicks", () => {
     // must earn 0, not another full cycle's payout.
     const nextLiveTick = advanceTicks(offline.run, [], offline.run.lastTickAtMs + TICK_MS);
     expect(nextLiveTick.result.creditsEarned).toBe(0);
+  });
+
+  it("a brand-new Tier purchase (owned 0->1) starts unarmed and earns nothing live, even across many Ticks (F1b/F2b)", () => {
+    const run = createDefaultRunState(0);
+    run.modulesOwned = [1, 0, 0, 0, 0, 0]; // just bought, default armedTiers is all-false
+    expect(run.armedTiers[0]).toBe(false);
+
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 10 * TICK_MS);
+
+    expect(tickResult.creditsEarned).toBe(0);
+    expect(result.cycleProgressTicks[0]).toBe(0);
+  });
+
+  it("clicking to arm a Tier makes it start producing on the next Tick", () => {
+    const run = createDefaultRunState(0);
+    run.modulesOwned = [10, 0, 0, 0, 0, 0];
+    run.armedTiers = [true, false, false, false, false, false]; // arming happens via store.ts's armTier action
+    const tier1 = SECTOR_ALPHA_TIERS[0]!;
+    const expectedPayout = run.modulesOwned[0] * tier1.unitYield * tier1.cycleLengthTicks * effectivePlanetMultiplier(tier1, true);
+
+    const { result } = advanceTicks(run, [], run.lastTickAtMs + TICK_MS);
+
+    expect(result.creditsEarned).toBeCloseTo(expectedPayout, 10);
   });
 });

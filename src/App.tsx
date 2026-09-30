@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
-import { collectActiveEffects, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
+import { collectActiveEffects, cycleSpeedMultiplier, effectiveCycleLength, effectivePlanetMultiplier, effectiveUnitYield, totalRatePerSecond } from "./sim/economy";
 import { Sidebar, type ModuleRow } from "./ui/Sidebar";
 import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
@@ -40,6 +40,7 @@ export default function App() {
     startEngine,
     stopEngine,
     buyModule,
+    armTier,
     buyUpgrade,
     dock,
     buyMetaUpgrade,
@@ -72,12 +73,13 @@ export default function App() {
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
   const dockedTier = SECTOR_ALPHA_TIERS[run.dockedTierNumber - 1];
-  const ratePerSecond = totalRatePerSecond(run.modulesOwned, run.dockedTierNumber, activeEffects);
-  const dockedRatePerSecond = dockedTier
-    ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) *
-      effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects) *
-      effectivePlanetMultiplier(dockedTier, true)
-    : 0;
+  const ratePerSecond = totalRatePerSecond(run.modulesOwned, run.dockedTierNumber, activeEffects, run.armedTiers);
+  const dockedRatePerSecond =
+    dockedTier && run.armedTiers[run.dockedTierNumber - 1]
+      ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) *
+        effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects) *
+        effectivePlanetMultiplier(dockedTier, true)
+      : 0;
 
   const handleConfirmFold = () => {
     fold();
@@ -87,17 +89,24 @@ export default function App() {
   const moduleRows: ModuleRow[] = SECTOR_ALPHA_TIERS.map((tier, i) => {
     const tierNumber = i + 1;
     const owned = run.modulesOwned[i] ?? 0;
+    const armed = run.armedTiers[i] ?? false;
+    const producing = owned > 0 && armed;
     const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
     const isDocked = tierNumber === run.dockedTierNumber;
+    const cycleLengthTicks = effectiveCycleLength(tier.cycleLengthTicks, owned);
     return {
       tierNumber,
       owned,
       nextCost,
-      contribution: owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked),
-      cycleProgress: (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks,
-      cycleLengthTicks: tier.cycleLengthTicks,
+      contribution: producing
+        ? owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked) * cycleSpeedMultiplier(owned)
+        : 0,
+      cycleProgress: (run.cycleProgressTicks[i] ?? 0) / cycleLengthTicks,
+      cycleLengthTicks,
       isDocked,
       affordable: run.credits >= nextCost,
+      armed,
+      producing,
     };
   });
 
@@ -115,7 +124,7 @@ export default function App() {
       )}
 
       <div style={styles.body}>
-        <Sidebar run={run} moduleRows={moduleRows} onBuyModule={buyModule} onBuyUpgrade={buyUpgrade} />
+        <Sidebar run={run} moduleRows={moduleRows} onBuyModule={buyModule} onArmTier={armTier} onBuyUpgrade={buyUpgrade} />
         <div style={styles.main}>
           <PlanetMap
             dockedTierNumber={run.dockedTierNumber}

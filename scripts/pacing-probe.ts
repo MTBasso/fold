@@ -72,6 +72,9 @@ function simulate(args: Args) {
     lastTickAtMs: 0,
     dockedTierNumber: 1,
     highestPlanetUnlocked: 1,
+    // Probe doesn't model the click-to-arm mechanic yet — every Tier simulated as
+    // already armed. Adapting the buyer model to the arm/automate split is step 4's job.
+    armedTiers: [true, true, true, true, true, true],
   };
 
   const checkpoints = [10, 15, 18, 20, 25, 30].map((min) => ({ atTick: min * 60, printed: false }));
@@ -171,7 +174,7 @@ function simulate(args: Args) {
     // its share of this Tick's production, mirroring the live engine where
     // buy-then-produce happen within the same Tick (tickEngine.ts).
     const activeEffects = collectActiveEffects(run.upgradesOwned, []);
-    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, dockedTier);
+    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, dockedTier, run.armedTiers);
     const lifetimeCreditsThisRun = run.lifetimeCreditsThisRun + creditsEarned;
     run = { ...run, credits: run.credits + creditsEarned, cycleProgressTicks, lifetimeCreditsThisRun };
 

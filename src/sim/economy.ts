@@ -73,23 +73,52 @@ export function effectivePlanetMultiplier(tierConfig: Pick<TierConfig, "producti
   return tierConfig.productionMultiplier * (isDocked ? DOCKED_PRODUCTION_BONUS : 1);
 }
 
+/**
+ * Cycle-speed milestone, AdCap-style (2026-09-30 Decisions addendum, superseding
+ * F1b's "stays armed until Fold"): every 25 units owned halves a Tier's cycle
+ * *duration*, stacking, floored at 1 Tick. The per-cycle payout itself stays
+ * pinned to the Tier's base `cycleLengthTicks` (see advanceCycles) — only how
+ * fast that fixed-size payout arrives changes, so this is a genuine throughput
+ * increase (more payouts per real second), not the same total credits resliced
+ * into smaller chunks. Read at completion/call time, same as `owned` itself.
+ */
+export function cycleSpeedMultiplier(owned: number): number {
+  return Math.pow(2, Math.floor(owned / 25));
+}
+
+/** The actual number of Ticks a cycle takes to complete, after the speed milestone. */
+export function effectiveCycleLength(baseCycleLengthTicks: number, owned: number): number {
+  return Math.max(1, baseCycleLengthTicks / cycleSpeedMultiplier(owned));
+}
+
 export interface CycleAdvanceResult {
   creditsEarned: number;
   cycleProgressTicks: RunSaveState["cycleProgressTicks"];
+  /** Tiers whose cycle completed this call are flipped back to unarmed — see the header doc. */
+  armedTiers: RunSaveState["armedTiers"];
 }
 
 /**
  * Shared per-Tier production-cycle accounting, used by both the live Tick engine
- * (tickEngine.ts) and closed-form offline progress (offlineProgress.ts) — a single
- * source of truth so the two can never disagree about how much of a cycle a given
- * `elapsedTicks` completes. O(Tiers), not O(elapsedTicks): still a closed-form
- * calculation, not a replay, however large `elapsedTicks` is.
+ * (tickEngine.ts) and offline progress (offlineProgress.ts) — a single source of
+ * truth so the two can never disagree about how much of a cycle a given
+ * `elapsedTicks` completes. O(Tiers), not O(elapsedTicks), however large
+ * `elapsedTicks` is — see the single-cycle cap below.
  *
- * Every owned Tier produces simultaneously (ADR 0002, superseding ADR 0001):
- * each Tier accrues `elapsedTicks` toward its own cycle, weighted by
- * `effectivePlanetMultiplier` — the Docked Tier's multiplier includes
- * DOCKED_PRODUCTION_BONUS on top of its own `productionMultiplier`, every other
- * owned Tier keeps producing at its base multiplier instead of sitting idle.
+ * Every owned, armed Tier produces simultaneously (ADR 0002, superseding ADR
+ * 0001): each Tier accrues `elapsedTicks` toward its own cycle, weighted by
+ * `effectivePlanetMultiplier`. An unarmed Tier is skipped entirely — it doesn't
+ * even accrue cycleProgressTicks, since it isn't running at all until clicked.
+ *
+ * Arming is single-use (2026-09-30 Decisions addendum, superseding F1b's "stays
+ * armed until Fold"): a Tier completes *at most one* cycle per armed session,
+ * then flips back to unarmed and needs a fresh click — this holds even across a
+ * long `elapsedTicks` span (e.g. hours offline), so an un-automated Tier left
+ * running can never bank more than the one cycle already in flight when you
+ * left. Overshoot past the cycle boundary in the same call is discarded, not
+ * banked toward a second payout. A Tier with the `autoProduce` Upgrade (step 2)
+ * bypasses this by never actually going unarmed in the first place at the call
+ * site, so it keeps completing cycles back-to-back like the pre-addendum model.
  */
 export function advanceCycles(
   modulesOwned: RunSaveState["modulesOwned"],
@@ -97,46 +126,58 @@ export function advanceCycles(
   activeEffects: readonly UpgradeEffect[],
   elapsedTicks: number,
   dockedTierNumber: number,
+  armedTiers: RunSaveState["armedTiers"],
 ): CycleAdvanceResult {
   let creditsEarned = 0;
   const nextProgress = [...cycleProgressTicks] as RunSaveState["cycleProgressTicks"];
+  const nextArmed = [...armedTiers] as RunSaveState["armedTiers"];
 
   for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
     const tierConfig = SECTOR_ALPHA_TIERS[i];
     const owned = modulesOwned[i] ?? 0;
-    if (!tierConfig || owned === 0) continue;
+    if (!tierConfig || owned === 0 || !armedTiers[i]) continue;
 
-    const cycleLength = tierConfig.cycleLengthTicks;
+    const cycleLength = effectiveCycleLength(tierConfig.cycleLengthTicks, owned);
     const progress = (nextProgress[i] ?? 0) + elapsedTicks;
-    const completedCycles = Math.floor(progress / cycleLength);
 
-    if (completedCycles > 0) {
+    if (progress >= cycleLength) {
       const isDocked = i + 1 === dockedTierNumber;
       const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
       const yieldPerTick = effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier;
-      creditsEarned += owned * yieldPerTick * cycleLength * completedCycles;
+      // Payout size uses the Tier's base cycleLengthTicks, not the sped-up
+      // effective one — the milestone shortens the wait, not the reward.
+      creditsEarned += owned * yieldPerTick * tierConfig.cycleLengthTicks;
+      nextProgress[i] = 0;
+      nextArmed[i] = false;
+    } else {
+      nextProgress[i] = progress;
     }
-    nextProgress[i] = progress - completedCycles * cycleLength;
   }
 
-  return { creditsEarned, cycleProgressTicks: nextProgress };
+  return { creditsEarned, cycleProgressTicks: nextProgress, armedTiers: nextArmed };
 }
 
 /**
- * Sum of every owned Tier's current per-Tick rate (credits/s, since 1 Tick = 1s) —
- * what the UI shows as the total production rate. Mirrors advanceCycles's
- * per-Tier weighting without the cycle-chunking, since a rate display doesn't
- * need to wait for a full cycle to complete.
+ * Sum of every owned, armed Tier's current per-Tick rate (credits/s, since 1 Tick =
+ * 1s) — what the UI shows as the total production rate. Includes the cycle-speed
+ * milestone multiplier so the displayed rate matches actual throughput (a Tier
+ * past a speed milestone completes its fixed-size payout in less time, so its
+ * real credits/s is higher, not just more frequent). An unarmed Tier contributes 0.
  */
-export function totalRatePerSecond(modulesOwned: RunSaveState["modulesOwned"], dockedTierNumber: number, activeEffects: readonly UpgradeEffect[]): number {
+export function totalRatePerSecond(
+  modulesOwned: RunSaveState["modulesOwned"],
+  dockedTierNumber: number,
+  activeEffects: readonly UpgradeEffect[],
+  armedTiers: RunSaveState["armedTiers"],
+): number {
   let rate = 0;
   for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
     const tierConfig = SECTOR_ALPHA_TIERS[i];
     const owned = modulesOwned[i] ?? 0;
-    if (!tierConfig || owned === 0) continue;
+    if (!tierConfig || owned === 0 || !armedTiers[i]) continue;
     const isDocked = i + 1 === dockedTierNumber;
     const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
-    rate += owned * effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier;
+    rate += owned * effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier * cycleSpeedMultiplier(owned);
   }
   return rate;
 }
