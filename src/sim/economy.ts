@@ -62,15 +62,19 @@ export function startingCreditsBonus(activeEffects: readonly UpgradeEffect[]): n
 }
 
 /**
- * Extra multiplier applied only to whichever Planet the Mothership is currently
- * Docked at — see ADR 0002. Keeps docking a meaningful choice now that every
- * Planet produces simultaneously, rather than an on/off switch.
+ * A Tier's own `productionMultiplier` (data.ts). Used to carry
+ * DOCKED_PRODUCTION_BONUS, a Credits multiplier for whichever Planet the
+ * Mothership was Docked at; the plan's Q2 retired that in favor of Docking's
+ * new role (resource gathering — see planets.ts:gatherPlanetResources), so
+ * Credits production is now the same regardless of which Planet you're at.
  */
-export const DOCKED_PRODUCTION_BONUS = 3;
+export function effectivePlanetMultiplier(tierConfig: Pick<TierConfig, "productionMultiplier">): number {
+  return tierConfig.productionMultiplier;
+}
 
-/** A Tier's own `productionMultiplier` (data.ts), boosted by DOCKED_PRODUCTION_BONUS if it's the Docked Planet. */
-export function effectivePlanetMultiplier(tierConfig: Pick<TierConfig, "productionMultiplier">, isDocked: boolean): number {
-  return tierConfig.productionMultiplier * (isDocked ? DOCKED_PRODUCTION_BONUS : 1);
+/** True once a Tier's `autoProduce` Upgrade (F3b) is owned — bypasses armedTiers entirely in the gating below. */
+function hasAutoProduce(tierNumber: number, activeEffects: readonly UpgradeEffect[]): boolean {
+  return activeEffects.some((effect) => effect.kind === "autoProduce" && effect.tierScope === tierNumber);
 }
 
 /**
@@ -118,14 +122,14 @@ export interface CycleAdvanceResult {
  * left. Overshoot past the cycle boundary in the same call is discarded, not
  * banked toward a second payout. A Tier with the `autoProduce` Upgrade (step 2)
  * bypasses this by never actually going unarmed in the first place at the call
- * site, so it keeps completing cycles back-to-back like the pre-addendum model.
+ * site (armedTiers is left untouched for it), so it keeps completing cycles
+ * back-to-back like the pre-addendum model.
  */
 export function advanceCycles(
   modulesOwned: RunSaveState["modulesOwned"],
   cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedTicks: number,
-  dockedTierNumber: number,
   armedTiers: RunSaveState["armedTiers"],
 ): CycleAdvanceResult {
   let creditsEarned = 0;
@@ -135,20 +139,20 @@ export function advanceCycles(
   for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
     const tierConfig = SECTOR_ALPHA_TIERS[i];
     const owned = modulesOwned[i] ?? 0;
-    if (!tierConfig || owned === 0 || !armedTiers[i]) continue;
+    const autoProduce = hasAutoProduce(i + 1, activeEffects);
+    if (!tierConfig || owned === 0 || !(autoProduce || armedTiers[i])) continue;
 
     const cycleLength = effectiveCycleLength(tierConfig.cycleLengthTicks, owned);
     const progress = (nextProgress[i] ?? 0) + elapsedTicks;
 
     if (progress >= cycleLength) {
-      const isDocked = i + 1 === dockedTierNumber;
-      const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
+      const multiplier = effectivePlanetMultiplier(tierConfig);
       const yieldPerTick = effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier;
       // Payout size uses the Tier's base cycleLengthTicks, not the sped-up
       // effective one — the milestone shortens the wait, not the reward.
       creditsEarned += owned * yieldPerTick * tierConfig.cycleLengthTicks;
       nextProgress[i] = 0;
-      nextArmed[i] = false;
+      if (!autoProduce) nextArmed[i] = false;
     } else {
       nextProgress[i] = progress;
     }
@@ -162,11 +166,12 @@ export function advanceCycles(
  * 1s) — what the UI shows as the total production rate. Includes the cycle-speed
  * milestone multiplier so the displayed rate matches actual throughput (a Tier
  * past a speed milestone completes its fixed-size payout in less time, so its
- * real credits/s is higher, not just more frequent). An unarmed Tier contributes 0.
+ * real credits/s is higher, not just more frequent). An unarmed Tier
+ * contributes 0, unless it owns its `autoProduce` Upgrade (F3b), in which case
+ * it always contributes regardless of armedTiers.
  */
 export function totalRatePerSecond(
   modulesOwned: RunSaveState["modulesOwned"],
-  dockedTierNumber: number,
   activeEffects: readonly UpgradeEffect[],
   armedTiers: RunSaveState["armedTiers"],
 ): number {
@@ -174,9 +179,9 @@ export function totalRatePerSecond(
   for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
     const tierConfig = SECTOR_ALPHA_TIERS[i];
     const owned = modulesOwned[i] ?? 0;
-    if (!tierConfig || owned === 0 || !armedTiers[i]) continue;
-    const isDocked = i + 1 === dockedTierNumber;
-    const multiplier = effectivePlanetMultiplier(tierConfig, isDocked);
+    const producing = hasAutoProduce(i + 1, activeEffects) || armedTiers[i];
+    if (!tierConfig || owned === 0 || !producing) continue;
+    const multiplier = effectivePlanetMultiplier(tierConfig);
     rate += owned * effectiveUnitYield(i + 1, tierConfig.unitYield, activeEffects) * multiplier * cycleSpeedMultiplier(owned);
   }
   return rate;

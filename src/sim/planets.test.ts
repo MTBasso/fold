@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canDock, dockAt, recomputeHighestPlanetUnlocked } from "./planets";
+import { canDock, dockAt, gatherPlanetResources, recomputeHighestPlanetUnlocked } from "./planets";
 import { createDefaultRunState } from "./save";
+import { PLANET_RESOURCES } from "./data";
+import type { RunSaveState } from "./types";
 
 describe("canDock", () => {
   it("rejects an unknown Planet number", () => {
@@ -125,5 +127,35 @@ describe("recomputeHighestPlanetUnlocked", () => {
     }
 
     expect(run.highestPlanetUnlocked).toBe(6);
+  });
+});
+
+describe("gatherPlanetResources (plan step 2, Q2 — replaces DOCKED_PRODUCTION_BONUS's old role)", () => {
+  const ZERO_RESOURCES: RunSaveState["planetResourcesOwned"] = [0, 0, 0, 0, 0, 0];
+
+  it("accrues only the Docked Planet's resource, at its gatherPerTick rate", () => {
+    const result = gatherPlanetResources(ZERO_RESOURCES, 2, 10);
+
+    const expected = PLANET_RESOURCES[1]!.gatherPerTick * 10;
+    expect(result[1]).toBe(expected);
+    expect(result[0]).toBe(0);
+    expect(result[2]).toBe(0);
+  });
+
+  it("adds to an existing balance rather than replacing it", () => {
+    const start: RunSaveState["planetResourcesOwned"] = [0, 40, 0, 0, 0, 0];
+    const result = gatherPlanetResources(start, 2, 5);
+    expect(result[1]).toBe(40 + PLANET_RESOURCES[1]!.gatherPerTick * 5);
+  });
+
+  it("does not mutate the input array", () => {
+    const start: RunSaveState["planetResourcesOwned"] = [0, 0, 0, 0, 0, 0];
+    gatherPlanetResources(start, 1, 10);
+    expect(start).toEqual(ZERO_RESOURCES);
+  });
+
+  it("gathers nothing for zero elapsed Ticks", () => {
+    const result = gatherPlanetResources(ZERO_RESOURCES, 1, 0);
+    expect(result).toEqual(ZERO_RESOURCES);
   });
 });

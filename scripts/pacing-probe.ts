@@ -33,7 +33,16 @@ import { SECTOR_ALPHA_TIERS, STARTING_CREDITS, UPGRADE_ROSTER } from "../src/sim
 import { advanceCycles, collectActiveEffects, effectiveBaseCost, effectiveUnitYield, nextUnitCost } from "../src/sim/economy.js";
 import { shardsForLifetimeCredits } from "../src/sim/fold.js";
 import { dockAt, recomputeHighestPlanetUnlocked } from "../src/sim/planets.js";
-import type { RunSaveState } from "../src/sim/types.js";
+import type { RunSaveState, UpgradeConfig } from "../src/sim/types.js";
+
+// This probe doesn't model planetResourcesOwned/gathering yet (step 2 added
+// resource-priced Upgrades) — adapting the buyer to spend resources is step
+// 4's job, same as the armedTiers note below. Until then, treat a
+// resource-priced Upgrade as unaffordable (Infinity), same effect as the
+// pre-step-2 probe never seeing it at all.
+function creditsCost(upgrade: UpgradeConfig): number {
+  return upgrade.cost.kind === "credits" ? upgrade.cost.amount : Number.POSITIVE_INFINITY;
+}
 
 interface Args {
   target: number;
@@ -75,6 +84,7 @@ function simulate(args: Args) {
     // Probe doesn't model the click-to-arm mechanic yet — every Tier simulated as
     // already armed. Adapting the buyer model to the arm/automate split is step 4's job.
     armedTiers: [true, true, true, true, true, true],
+    planetResourcesOwned: [0, 0, 0, 0, 0, 0],
   };
 
   const checkpoints = [10, 15, 18, 20, 25, 30].map((min) => ({ atTick: min * 60, printed: false }));
@@ -109,13 +119,13 @@ function simulate(args: Args) {
           const tierScope = upgrade.effect.kind === "startingCredits" ? null : upgrade.effect.tierScope;
           if (tierScope !== dockedTier) return false; // single-Tier-at-a-time: only the Docked Tier's own Upgrades are worth buying now
           if ((run.modulesOwned[dockedIndex] ?? 0) < 1) return false; // locked until >=1 owned, per spec §3
-          return upgrade.costCredits <= run.credits;
+          return creditsCost(upgrade) <= run.credits;
         });
         if (purchasable.length === 0) break;
-        purchasable.sort((a, b) => a.costCredits - b.costCredits);
+        purchasable.sort((a, b) => creditsCost(a) - creditsCost(b));
         const cheapest = purchasable[0];
         if (!cheapest) break;
-        run = { ...run, credits: run.credits - cheapest.costCredits, upgradesOwned: [...run.upgradesOwned, cheapest.id] };
+        run = { ...run, credits: run.credits - creditsCost(cheapest), upgradesOwned: [...run.upgradesOwned, cheapest.id] };
       }
     }
 
@@ -148,7 +158,7 @@ function simulate(args: Args) {
           const yieldGain = currentTierYield * (upgrade.effect.magnitude - 1);
           options.push({
             label: upgrade.id,
-            cost: upgrade.costCredits,
+            cost: creditsCost(upgrade),
             yieldGain,
             apply: () => {
               run = { ...run, upgradesOwned: [...run.upgradesOwned, upgrade.id] };
@@ -174,7 +184,7 @@ function simulate(args: Args) {
     // its share of this Tick's production, mirroring the live engine where
     // buy-then-produce happen within the same Tick (tickEngine.ts).
     const activeEffects = collectActiveEffects(run.upgradesOwned, []);
-    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, dockedTier, run.armedTiers);
+    const { creditsEarned, cycleProgressTicks } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, 1, run.armedTiers);
     const lifetimeCreditsThisRun = run.lifetimeCreditsThisRun + creditsEarned;
     run = { ...run, credits: run.credits + creditsEarned, cycleProgressTicks, lifetimeCreditsThisRun };
 

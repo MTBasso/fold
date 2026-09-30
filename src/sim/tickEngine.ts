@@ -14,6 +14,7 @@
 
 import { advanceCycles } from "./economy";
 import { TICK_MS } from "./offlineProgress";
+import { gatherPlanetResources } from "./planets";
 import type { RunSaveState, UpgradeEffect } from "./types";
 
 export interface TickAdvanceResult {
@@ -36,7 +37,8 @@ export function advanceTicks(run: RunSaveState, activeEffects: readonly UpgradeE
     return { run, result: { creditsEarned: 0, elapsedTicks: 0 } };
   }
 
-  const { creditsEarned, cycleProgressTicks, armedTiers } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks, run.dockedTierNumber, run.armedTiers);
+  const { creditsEarned, cycleProgressTicks, armedTiers } = advanceCycles(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedTicks, run.armedTiers);
+  const planetResourcesOwned = gatherPlanetResources(run.planetResourcesOwned, run.dockedTierNumber, elapsedTicks);
 
   return {
     run: {
@@ -45,6 +47,7 @@ export function advanceTicks(run: RunSaveState, activeEffects: readonly UpgradeE
       lifetimeCreditsThisRun: run.lifetimeCreditsThisRun + creditsEarned,
       cycleProgressTicks,
       armedTiers,
+      planetResourcesOwned,
       // Advance by whole Ticks only, from where we left off — not to `nowMs` — so a
       // sub-Tick remainder (e.g. called every 100ms) carries forward instead of
       // being silently dropped on every call.

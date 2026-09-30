@@ -73,12 +73,12 @@ export default function App() {
 
   const activeEffects = collectActiveEffects(run.upgradesOwned, meta.metaUpgradesOwned);
   const dockedTier = SECTOR_ALPHA_TIERS[run.dockedTierNumber - 1];
-  const ratePerSecond = totalRatePerSecond(run.modulesOwned, run.dockedTierNumber, activeEffects, run.armedTiers);
+  const ratePerSecond = totalRatePerSecond(run.modulesOwned, activeEffects, run.armedTiers);
   const dockedRatePerSecond =
     dockedTier && run.armedTiers[run.dockedTierNumber - 1]
       ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) *
         effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects) *
-        effectivePlanetMultiplier(dockedTier, true)
+        effectivePlanetMultiplier(dockedTier)
       : 0;
 
   const handleConfirmFold = () => {
@@ -99,7 +99,7 @@ export default function App() {
       owned,
       nextCost,
       contribution: producing
-        ? owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier, isDocked) * cycleSpeedMultiplier(owned)
+        ? owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects) * effectivePlanetMultiplier(tier) * cycleSpeedMultiplier(owned)
         : 0,
       cycleProgress: (run.cycleProgressTicks[i] ?? 0) / cycleLengthTicks,
       cycleLengthTicks,

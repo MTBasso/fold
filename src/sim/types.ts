@@ -13,9 +13,9 @@ export interface TierConfig {
   cycleLengthTicks: number;
   /**
    * Per-Planet production multiplier, applied on top of `unitYield` in
-   * `economy.ts:advanceCycles` — see ADR 0002. Distinct from the Docked bonus
-   * (`DOCKED_PRODUCTION_BONUS`), which applies only to whichever Planet the
-   * Mothership currently occupies.
+   * `economy.ts:advanceCycles` — see ADR 0002. No longer boosted by which
+   * Planet the Mothership is Docked at (plan step 2's Q2 retired that in favor
+   * of Docking's new role: resource gathering, see planets.ts).
    */
   productionMultiplier: number;
 }
@@ -23,12 +23,34 @@ export interface TierConfig {
 export type UpgradeEffect =
   | { kind: "yieldMultiplier"; tierScope: "all" | number; magnitude: number }
   | { kind: "costMultiplier"; tierScope: "all" | number; magnitude: number }
-  | { kind: "startingCredits"; magnitude: number }; // flat bonus, no tierScope — applied at Run init
+  | { kind: "startingCredits"; magnitude: number } // flat bonus, no tierScope — applied at Run init
+  /**
+   * "Runs itself" (plan step 2, F3b): a Tier with this owned makes
+   * `economy.ts`'s production gating treat it as producing regardless of
+   * `armedTiers` — checked directly by the gating code, not folded into the
+   * multiplier accumulators above, since it isn't a multiplier.
+   */
+  | { kind: "autoProduce"; tierScope: number };
+
+/**
+ * An Upgrade is priced in exactly one of these — Credits (the original
+ * roster) or a specific Tier's Planet resource (the `autoProduce` roster,
+ * F4b: automating a Tier is paid for by that Tier's own Planet, not Credits).
+ */
+export type UpgradeCost = { kind: "credits"; amount: number } | { kind: "planetResource"; tierScope: number; amount: number };
 
 export interface UpgradeConfig {
   id: string;
-  costCredits: number;
+  cost: UpgradeCost;
   effect: UpgradeEffect;
+}
+
+/** One per Planet (1:1 with Tiers, per the plan's Q1) — its unique gatherable resource. */
+export interface PlanetResourceConfig {
+  id: string;
+  name: string;
+  /** Accrued per Tick (1 Tick = 1s) while Docked at this resource's Planet — see planets.ts:gatherPlanetResources. */
+  gatherPerTick: number;
 }
 
 /** Permanent, Fold-persistent — priced in Singularity Shards, not Credits. See spec.md §5. */
@@ -62,6 +84,13 @@ export interface RunSaveState {
    * grandfathering rule on already-owned Tiers).
    */
   armedTiers: [boolean, boolean, boolean, boolean, boolean, boolean];
+  /**
+   * Indexed by Planet (0-indexed, like modulesOwned — one Planet per Tier).
+   * Accrues while Docked there (planets.ts:gatherPlanetResources), and is
+   * what pays for that Tier's `autoProduce` Upgrade (F4b) — see save.ts's
+   * v4->v5 migration for new-field defaulting.
+   */
+  planetResourcesOwned: [number, number, number, number, number, number];
 }
 
 export interface MetaSaveState {
