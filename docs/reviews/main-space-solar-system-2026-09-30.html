@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main section empty space — UI/UX review</title>
+<style>
+/* CONTRACT (confirmed inline below): fonts Orbitron (display) / IBM Plex Sans (body) / IBM Plex Mono (mono,
+   tabular-nums); colours from src/ui/theme.css (--bg/--panel/--panel-alt/--border/--text/--cyan/--magenta/--amber);
+   radius 10px (planet chip), 6px (buttons/rows); border 1px solid; states: docked = cyan border + panel-alt fill,
+   locked = opacity .35 + grayscale(1), hover on clickable rows = cyan border; no light theme exists. */
+:root{
+  --bg:#070b14; --surface:#0f1730; --fg:#dbe4f3; --muted:#7f8fb8; --faint:#5c6a91; --plate:#4dd8c4; --onplate:#06121b; --accent:#4dd8c4;
+  --line:#253357; --line2:#253357; --wash:rgba(77,216,196,.08);
+  --radius:10px; --gap:10px;
+  --ui:"IBM Plex Sans","Segoe UI",sans-serif; --mono:"IBM Plex Mono","SFMono-Regular",monospace; --disp:"Orbitron","Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--ui)}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 16px 120px}
+h1{font:600 32px/1.1 var(--disp);margin:0 0 8px}
+h2{font:600 20px/1.2 var(--disp);margin:48px 0 4px;padding-top:20px;border-top:1px solid var(--line2)}
+p{margin:6px 0;color:var(--muted);max-width:70ch}
+.cap{font:600 10px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.sev{display:inline-block;margin-left:8px;font:700 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2);border-radius:4px;padding:3px 6px}
+.evidence{font:12px/1.4 var(--mono);color:var(--faint)}
+.opt{margin:18px 0 0}
+.opthead{display:flex;gap:12px;align-items:baseline;margin:0 0 8px;cursor:pointer}
+.opthead input{position:absolute;opacity:0;pointer-events:none}
+.id{font:700 12px/1 var(--mono);border:1px solid var(--line2);color:var(--fg);padding:5px 8px;border-radius:5px}
+.opthead:has(input:checked) .id{background:var(--plate);color:var(--onplate);border-color:transparent}
+.opthead:has(input:focus-visible) .id{outline:2px solid var(--accent);outline-offset:2px}
+.opthead b{font:600 15px/1.2 var(--ui)}
+.opthead span.t{color:var(--muted);font-size:13px}
+.screen{background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:14px;overflow-x:auto}
+.contract{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:14px 0 28px}
+.contract div{margin:3px 0;font-size:13px}
+.contract b{color:var(--fg)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.note{width:100%;margin-top:8px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:13px var(--ui)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line2);padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:8}
+#bar .sum{flex:1;font:12px/1.4 var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#send{font:600 11px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;background:var(--plate);color:var(--onplate);border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
+
+/* --- mock-only helpers, mirroring src/ui/PlanetMap.tsx's own inline styles --- */
+.mock-root{display:flex;flex-direction:column;height:100%}
+.mock-strip{display:flex;align-items:flex-end;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+.mock-sun{flex-shrink:0;display:flex;flex-direction:column;align-items:center;font-size:28px}
+.mock-sun-big{font-size:64px;filter:drop-shadow(0 0 18px rgba(242,165,60,.45))}
+.mock-planet{display:flex;flex-direction:column;align-items:center;gap:4px;width:88px;padding:8px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);flex-shrink:0}
+.mock-planet.docked{border-color:var(--plate);background:#131d3d}
+.mock-planet.locked{opacity:.35;filter:grayscale(1)}
+.mock-planet .icon{font-size:20px}
+.mock-planet.big .icon{font-size:34px}
+.mock-planet .name{font-size:11px;text-align:center}
+.mock-planet .rate{font-size:10px;color:var(--plate);font-weight:600}
+.mock-void{flex:1;min-height:220px;background:#070b14;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px;position:relative}
+.mock-void .crosshair{font-size:18px;color:var(--muted)}
+.mock-orbit-field{flex:1;min-height:320px;position:relative;background:radial-gradient(ellipse at 8% 50%,rgba(242,165,60,.10),transparent 55%)}
+.mock-orbit-ring{position:absolute;border:1px dashed var(--line);border-radius:50%;left:70px;top:50%}
+.mock-orbit-node{position:absolute;top:50%;transform:translateY(-50%)}
+.mock-surface-card{margin:16px 20px;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:flex;gap:16px;align-items:center}
+.mock-surface-card .art{font-size:48px}
+.mock-surface-card h3{margin:0 0 4px;font:600 16px var(--disp)}
+.mock-surface-card p{margin:0;font-size:12px}
+.mock-starfield{background-image:radial-gradient(1px 1px at 20px 30px,rgba(219,228,243,.6) 1px,transparent 0),radial-gradient(1px 1px at 90px 80px,rgba(219,228,243,.4) 1px,transparent 0),radial-gradient(1.5px 1.5px at 160px 40px,rgba(219,228,243,.5) 1px,transparent 0),radial-gradient(1px 1px at 220px 110px,rgba(219,228,243,.5) 1px,transparent 0),radial-gradient(1px 1px at 40px 140px,rgba(219,228,243,.4) 1px,transparent 0);background-repeat:repeat;background-size:240px 160px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Main section empty space: options</h1>
+<p>Judged: the <code>.main</code> column in <code>src/App.tsx</code> (right of the Sidebar), against Fold's
+sci-fi-solar-system theme and the already-settled orbit-map decision in
+<code>docs/plans/ui-planets-upgrades.md</code> (step 4, merged).</p>
+
+<div class="contract">
+<div><b>Fonts</b> — Orbitron (display/headings), IBM Plex Sans (body/UI), IBM Plex Mono (numbers, tabular)</div>
+<div><b>Colour roles</b> — bg #070b14, panel #0f1730 / panel-alt #131d3d, border #253357, text #dbe4f3 / dim #7f8fb8,
+cyan #4dd8c4 (docked/rate/primary), amber #f2a53c (credits), magenta #c77dff (automated/shards) — one theme only, no light mode</div>
+<div><b>Radii</b> — 10px on planet chips/cards, 6px on buttons and rows</div>
+<div><b>States</b> — docked = cyan border + panel-alt fill; locked = 35% opacity + full grayscale; hoverable row = cyan border on hover/focus</div>
+<div><b>Never</b> — Docked no longer changes Credits production (Q2, <code>docs/adr/0002</code>) — a bigger solar-system view must not imply otherwise; Meta-Upgrades stay inside the Fold overlay only</div>
+</div>
+
+<p class="cap">"Now" is redrawn from the source code, not a screenshot. Pick one option per finding and press Send.</p>
+
+<!-- F1 -->
+<h2 id="F1">F1 · The orbit map is a thin strip; the rest of <code>.main</code> is dead space<span class="sev">high</span></h2>
+<p>The Planet map was redesigned into an "orbit layout" three commits ago specifically so it could expand into
+the space freed by removing the old card grid — but <code>PlanetMap.tsx</code>'s <code>styles.map</code> is a
+fixed-height <code>flex</code> row with a hard <code>border-bottom</code>, and <code>App.tsx</code> renders
+nothing else inside <code>styles.main</code> below it. The result is exactly what was flagged: a slim strip of
+planet chips pinned to the top, then a full <code>flex:1</code> void the size of most of the viewport. The
+solar-system framing this whole redesign is built around is currently the smallest thing on screen.</p>
+<p class="evidence">src/App.tsx:22-27 (styles.main), 123-130 (main only renders PlanetMap) · src/ui/PlanetMap.tsx:9-16 (styles.map, border-bottom, no flex:1) · docs/plans/ui-planets-upgrades.md step 4 ("the freed vertical space is left for step 4's orbit map")</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="a" checked><span class="id">F1a</span><b>Now</b><span class="t">orbit strip up top, empty void below</span></label>
+  <div class="screen">
+    <div class="mock-root">
+      <div class="mock-strip">
+        <div class="mock-sun" title="Sector Alpha">☀️</div>
+        <div class="mock-planet docked"><div class="icon">🌑</div><div class="name">Kessel's Reach</div><div class="rate">3.2K Alpha Ore (+1.0/s)</div></div>
+        <div class="mock-planet"><div class="icon">🪨</div><div class="name">Vesper Belt</div><div class="rate">0.0 Beta Crystal</div></div>
+        <div class="mock-planet locked" style="margin-left:10px"><div class="icon">🟠</div><div class="name">???</div></div>
+        <div class="mock-planet locked" style="margin-left:20px"><div class="icon">🌋</div><div class="name">???</div></div>
+        <div class="mock-planet locked" style="margin-left:30px"><div class="icon">🪐</div><div class="name">???</div></div>
+        <div class="mock-planet locked" style="margin-left:40px"><div class="icon">🌌</div><div class="name">???</div></div>
+      </div>
+      <div class="mock-void"><span class="crosshair">+</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="b"><span class="id">F1b</span><b>Scale the orbit map up to fill <code>.main</code></b><span class="t">sun + planets grow into a real 2D field with orbit rings; biggest build (layout math, responsive positioning), most thematic payoff</span></label>
+  <div class="screen">
+    <div class="mock-root">
+      <div class="mock-orbit-field">
+        <div class="mock-sun-big" style="position:absolute;left:20px;top:50%;transform:translateY(-50%)">☀️</div>
+        <div class="mock-orbit-ring" style="width:180px;height:180px;margin-top:-90px"></div>
+        <div class="mock-orbit-ring" style="width:320px;height:320px;margin-top:-160px"></div>
+        <div class="mock-orbit-ring" style="width:480px;height:480px;margin-top:-240px"></div>
+        <div class="mock-orbit-node" style="left:150px"><div class="mock-planet big docked"><div class="icon">🌑</div><div class="name">Kessel's Reach</div><div class="rate">+1.0/s</div></div></div>
+        <div class="mock-orbit-node" style="left:290px;top:30%"><div class="mock-planet big"><div class="icon">🪨</div><div class="name">Vesper Belt</div></div></div>
+        <div class="mock-orbit-node" style="left:450px;top:68%"><div class="mock-planet big locked"><div class="icon">🟠</div><div class="name">???</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F1" value="c"><span class="id">F1c</span><b>Add a docked-planet surface card below the strip</b><span class="t">strip stays as-is; a focal card shows the currently-docked planet's flavor + live gather rate — cheaper, reinforces "landed on a planet" rather than "map view"</span></label>
+  <div class="screen">
+    <div class="mock-root">
+      <div class="mock-strip">
+        <div class="mock-sun">☀️</div>
+        <div class="mock-planet docked"><div class="icon">🌑</div><div class="name">Kessel's Reach</div><div class="rate">3.2K Alpha Ore (+1.0/s)</div></div>
+        <div class="mock-planet"><div class="icon">🪨</div><div class="name">Vesper Belt</div><div class="rate">0.0 Beta Crystal</div></div>
+        <div class="mock-planet locked" style="margin-left:10px"><div class="icon">🟠</div><div class="name">???</div></div>
+      </div>
+      <div class="mock-surface-card">
+        <div class="art">🌑</div>
+        <div>
+          <h3>Kessel's Reach</h3>
+          <p>A cratered ore world, first stop for any Drone fleet worth the name.</p>
+          <p class="mono" style="color:var(--plate);margin-top:6px">Gathering Alpha Ore · +1.0/s · 3.2K owned</p>
+        </div>
+      </div>
+      <div class="mock-void" style="min-height:120px"><span class="crosshair" style="opacity:.4">+</span></div>
+    </div>
+  </div>
+</div>
+<textarea class="note" name="note-F1" rows="1" placeholder="Anything to add about F1? (optional)"></textarea>
+
+<!-- F2 -->
+<h2 id="F2">F2 · Whatever fills the space, the void itself has no space texture<span class="sev">medium</span></h2>
+<p>Right now the background behind and around the planet chips is flat <code>var(--bg)</code> (#070b14) with
+no stars, gradient, or nebula texture — so even after F1 adds content, the surrounding field still reads as an
+empty rectangle rather than "space." This is a cheap, orthogonal fix to F1 and applies under any of F1's options.</p>
+<p class="evidence">src/ui/theme.css:2-16 (--bg is a flat hex, no background-image token exists anywhere) · src/ui/PlanetMap.tsx:9-16 (styles.map has no background beyond inherited --bg)</p>
+
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="a" checked><span class="id">F2a</span><b>Now</b><span class="t">flat var(--bg), no texture</span></label>
+  <div class="screen">
+    <div class="mock-void" style="min-height:140px"></div>
+  </div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="b"><span class="id">F2b</span><b>CSS starfield</b><span class="t">tiled radial-gradient dot pattern on <code>.main</code>'s background — free (no assets), matches the mono/sci-fi palette</span></label>
+  <div class="screen">
+    <div class="mock-void mock-starfield" style="min-height:140px"></div>
+  </div>
+</div>
+<div class="opt">
+  <label class="opthead"><input type="radio" name="F2" value="c"><span class="id">F2c</span><b>Nebula gradient wash</b><span class="t">soft amber/cyan radial gradient behind the sun, fading outward — more atmosphere, but a static gradient has less "space" texture than actual stars</span></label>
+  <div class="screen">
+    <div class="mock-void" style="min-height:140px;background:radial-gradient(ellipse at 15% 50%, rgba(242,165,60,.14), rgba(77,216,196,.05) 45%, transparent 70%)"></div>
+  </div>
+</div>
+<textarea class="note" name="note-F2" rows="1" placeholder="Anything to add about F2? (optional)"></textarea>
+
+<div id="bar"><span class="sum" id="sum"></span><button id="send" type="button">Send my picks</button></div>
+</div>
+
+<script>
+(function () {
+  var title = document.title.replace(/ — UI\/UX review$/, "");
+  function text() {
+    var picks = [], notes = [];
+    document.querySelectorAll("input[type=radio]:checked").forEach(function (r) { picks.push(r.name + r.value); });
+    document.querySelectorAll("textarea.note").forEach(function (t) {
+      if (t.value.trim()) notes.push(t.name.replace("note-", "") + ": " + t.value.trim());
+    });
+    return "UI review picks for " + title + ": " + picks.join(", ") + (notes.length ? "\nNotes:\n" + notes.join("\n") : "");
+  }
+  function refresh() { document.getElementById("sum").textContent = text().split("\n")[0]; }
+  document.addEventListener("change", refresh);
+  document.addEventListener("input", refresh);
+  document.getElementById("send").addEventListener("click", function () {
+    var t = text(), btn = this;
+    if (typeof sendPrompt === "function") { sendPrompt(t); btn.textContent = "Sent"; return; }
+    function done() { btn.textContent = "Copied: paste it in the chat"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select and copy the line on the left"; }
+      document.body.removeChild(a);
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
