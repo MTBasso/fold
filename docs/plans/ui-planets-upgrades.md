@@ -36,12 +36,18 @@ followed it — not re-derived here:
   `tierFlavor.ts`'s `isTierUnlocked` rule rather than invented copy (F6 note + grilling).
 - The Docked planet drops the "🚀 docked" text badge in favor of showing its live production rate; the
   cyan border + panel-alt background stay as the only other docked cue (F7b).
+- 2026-09-30, mid-step-3: `GeneratorCard.tsx` and the card grid are removed entirely, not just their Buy
+  button — the vertical space they occupied is what step 4's orbit map (F2c) expands into. The Sidebar
+  becomes tabbed: a "Modules" tab (per-Tier icon, name, owned, next cost, contribution, cycle progress, Buy
+  button — everything `GeneratorCard` did, unlocked Tiers only) alongside the "Upgrades" tab already built in
+  step 3. Module purchases move from `GeneratorCard`'s `onBuy` into the Modules tab, wired the same way
+  Upgrades already are.
 
 ## Status
 
 1. Upgrade/Meta-Upgrade flavor data: merged
 2. GeneratorCard drops its upgrade row: merged
-3. Sidebar becomes the Mothership Upgrades panel: not started
+3. Sidebar becomes the Mothership Upgrades panel: built on ui-planets-upgrades/step-3-sidebar-upgrades
 4. PlanetMap orbit layout: not started
 5. Fold overlay Meta-Upgrade naming: not started
 
@@ -62,11 +68,15 @@ followed it — not re-derived here:
    contribution, and cycle/idle state. Checked by: `npx tsc --noEmit`, `live`.
 
 3. **Sidebar becomes the Mothership Upgrades panel**: branch `ui-planets-upgrades/step-3-sidebar-upgrades`.
-   Needs: 1, 2. Touches: `src/ui/Sidebar.tsx`, `src/App.tsx`. Done when: the old per-Tier list
-   (icon+name+owned, `onSelectTier` scroll-to-card) is gone; Sidebar instead renders `UPGRADE_ROSTER`, one row
-   per Upgrade, each showing its `UPGRADE_FLAVOR` name with equal visual weight to the module-card detail rows
-   (icon, name, magenta accent) per F4b, plus owned/locked/buyable state reusing `canPurchaseUpgrade`; `App.tsx`
-   wires `buyUpgrade` into Sidebar instead of into `GeneratorCard`. Checked by: `npx tsc --noEmit`, `live`.
+   Needs: 1, 2. Touches: `src/ui/Sidebar.tsx`, `src/App.tsx`, `src/ui/GeneratorCard.tsx` (removed). Done when:
+   the old per-Tier list (icon+name+owned, `onSelectTier` scroll-to-card) is gone; Sidebar is tabbed —
+   "Upgrades" tab renders `UPGRADE_ROSTER`, one row per Upgrade, each showing its `UPGRADE_FLAVOR` name with
+   equal visual weight to the old module-card detail rows (icon, name, magenta accent) per F4b, plus
+   owned/locked/buyable state reusing `canPurchaseUpgrade`; "Modules" tab renders one row per unlocked Tier
+   (icon, name, owned, next cost, contribution, cycle progress, Buy button) replacing everything
+   `GeneratorCard`/the card grid did, per the 2026-09-30 mid-step decision above; `App.tsx` wires `buyUpgrade`
+   and `buyModule` into Sidebar, the card grid and `GeneratorCard.tsx` are gone, and the freed vertical space is
+   left for step 4's orbit map. Checked by: `npx tsc --noEmit`, `live`.
 
 4. **PlanetMap orbit layout**: branch `ui-planets-upgrades/step-4-orbit-map`. Needs: none. Touches:
    `src/ui/PlanetMap.tsx`, `src/ui/tierFlavor.ts` (new `PLANET_ICONS`, distinct from `TIER_ICONS`), `src/App.tsx`

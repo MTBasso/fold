@@ -3,12 +3,10 @@ import { SECTOR_ALPHA_TIERS } from "./sim/data";
 import { shardsIfFoldNow, canFold } from "./sim/fold";
 import { nextUnitCostFor, useFoldStore } from "./store";
 import { collectActiveEffects, effectiveUnitYield } from "./sim/economy";
-import { Sidebar } from "./ui/Sidebar";
-import { GeneratorCard } from "./ui/GeneratorCard";
+import { Sidebar, type ModuleRow } from "./ui/Sidebar";
 import { PlanetMap } from "./ui/PlanetMap";
 import { TopBar } from "./ui/TopBar";
 import { FoldOverlay } from "./ui/FoldOverlay";
-import { isTierUnlocked } from "./ui/tierFlavor";
 
 const styles = {
   root: {
@@ -27,14 +25,6 @@ const styles = {
     flexDirection: "column" as const,
     minWidth: 0,
   },
-  cards: {
-    flex: 1,
-    overflowY: "auto" as const,
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-    gap: 12,
-    padding: 20,
-  },
   notice: { background: "var(--panel-alt)", border: "1px solid var(--cyan)", padding: "8px 20px", fontSize: 13 },
 };
 
@@ -50,6 +40,7 @@ export default function App() {
     startEngine,
     stopEngine,
     buyModule,
+    buyUpgrade,
     dock,
     buyMetaUpgrade,
     fold,
@@ -85,14 +76,26 @@ export default function App() {
     ? (run.modulesOwned[run.dockedTierNumber - 1] ?? 0) * effectiveUnitYield(run.dockedTierNumber, dockedTier.unitYield, activeEffects)
     : 0;
 
-  const handleSelectTier = (tierNumber: number) => {
-    document.getElementById(`tier-card-${tierNumber}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
-
   const handleConfirmFold = () => {
     fold();
     setFoldOpen(false);
   };
+
+  const moduleRows: ModuleRow[] = SECTOR_ALPHA_TIERS.map((tier, i) => {
+    const tierNumber = i + 1;
+    const owned = run.modulesOwned[i] ?? 0;
+    const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
+    return {
+      tierNumber,
+      owned,
+      nextCost,
+      contribution: owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects),
+      cycleProgress: (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks,
+      cycleLengthTicks: tier.cycleLengthTicks,
+      isDocked: tierNumber === run.dockedTierNumber,
+      affordable: run.credits >= nextCost,
+    };
+  });
 
   return (
     <div style={styles.root}>
@@ -108,37 +111,9 @@ export default function App() {
       )}
 
       <div style={styles.body}>
-        <Sidebar modulesOwned={run.modulesOwned} onSelectTier={handleSelectTier} />
+        <Sidebar run={run} moduleRows={moduleRows} onBuyModule={buyModule} onBuyUpgrade={buyUpgrade} />
         <div style={styles.main}>
           <PlanetMap dockedTierNumber={run.dockedTierNumber} highestPlanetUnlocked={run.highestPlanetUnlocked} onDock={dock} />
-          <div style={styles.cards}>
-            {SECTOR_ALPHA_TIERS.map((tier, i) => {
-              const tierNumber = i + 1;
-              if (!isTierUnlocked(tierNumber, run.modulesOwned)) return null;
-
-              const isDocked = tierNumber === run.dockedTierNumber;
-              const owned = run.modulesOwned[i] ?? 0;
-              const nextCost = nextUnitCostFor(run, tierNumber, activeEffects);
-              const contribution = owned * effectiveUnitYield(tierNumber, tier.unitYield, activeEffects);
-              const cycleProgress = (run.cycleProgressTicks[i] ?? 0) / tier.cycleLengthTicks;
-
-              return (
-                <div key={tierNumber} id={`tier-card-${tierNumber}`}>
-                  <GeneratorCard
-                    tierNumber={tierNumber}
-                    owned={owned}
-                    nextCost={nextCost}
-                    contribution={contribution}
-                    cycleProgress={cycleProgress}
-                    cycleLengthTicks={tier.cycleLengthTicks}
-                    isDocked={isDocked}
-                    affordable={run.credits >= nextCost}
-                    onBuy={() => buyModule(tierNumber)}
-                  />
-                </div>
-              );
-            })}
-          </div>
         </div>
       </div>
 
