@@ -49,7 +49,7 @@ followed it — not re-derived here:
 2. GeneratorCard drops its upgrade row: merged
 3. Sidebar becomes the Mothership Upgrades panel: merged
 4. PlanetMap orbit layout: merged
-5. Fold overlay Meta-Upgrade naming: built on ui-planets-upgrades/step-5-meta-flavor
+5. Fold overlay Meta-Upgrade naming: merged
 
 ## Steps
 
