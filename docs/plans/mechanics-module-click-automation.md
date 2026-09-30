@@ -44,7 +44,7 @@ grilling round that followed — not re-derived here:
 
 ## Status
 
-1. Sim: armed state + click-to-produce gating: not started
+1. Sim: armed state + click-to-produce gating: built on `mechanics/step-1-armed-click`
 2. Sim: automation effect + Planet resources: not started
 3. UI: Planet identity + click/arm affordance: not started
 4. Pacing retune pass: not started
