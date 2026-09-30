@@ -5,6 +5,12 @@ export const TIER_NAMES = ["Drone", "Mining Rig", "Refinery", "Smelter", "Orbita
 export const TIER_ICONS = ["🛰️", "⛏️", "🏭", "🔥", "🛰️", "🌀"];
 
 /**
+ * Planet identities for the orbit map — distinct from TIER_ICONS, which are the
+ * Module icons shown in the Sidebar/card list. One planet per Tier, same order.
+ */
+export const PLANET_ICONS = ["🌑", "🪨", "🟠", "🌋", "🪐", "🌌"];
+
+/**
  * Tier N (N>1) shows as locked in the sidebar/card list until ≥1 unit of Tier N-1
  * is owned. No ticket ever pinned this exact reveal rule for the UI — the
  * prototype used an explicitly-flagged rough placeholder — so this reuses spec

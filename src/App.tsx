@@ -113,7 +113,12 @@ export default function App() {
       <div style={styles.body}>
         <Sidebar run={run} moduleRows={moduleRows} onBuyModule={buyModule} onBuyUpgrade={buyUpgrade} />
         <div style={styles.main}>
-          <PlanetMap dockedTierNumber={run.dockedTierNumber} highestPlanetUnlocked={run.highestPlanetUnlocked} onDock={dock} />
+          <PlanetMap
+            dockedTierNumber={run.dockedTierNumber}
+            highestPlanetUnlocked={run.highestPlanetUnlocked}
+            dockedRatePerSecond={ratePerSecond}
+            onDock={dock}
+          />
         </div>
       </div>
 
