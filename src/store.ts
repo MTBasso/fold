@@ -9,6 +9,7 @@ import { collectActiveEffects, effectiveBaseCost, nextUnitCost } from "./sim/eco
 import { applyFold, canFold } from "./sim/fold";
 import { canPurchaseMetaUpgrade, purchaseMetaUpgrade } from "./sim/metaUpgrades";
 import { applyOfflineProgress, type OfflineProgressResult } from "./sim/offlineProgress";
+import { dockAt, recomputeHighestPlanetUnlocked } from "./sim/planets";
 import { createDefaultMetaState, createDefaultRunState } from "./sim/save";
 import { advanceTicks } from "./sim/tickEngine";
 import { canPurchaseUpgrade, purchaseUpgrade } from "./sim/upgrades";
@@ -41,7 +42,8 @@ interface FoldStore {
   startEngine: () => void;
   stopEngine: () => void;
 
-  buyGenerator: (tierNumber: number) => void;
+  buyModule: (tierNumber: number) => void;
+  dock: (planetNumber: number) => void;
   buyUpgrade: (upgradeId: string) => void;
   buyMetaUpgrade: (upgradeId: string) => void;
   fold: () => void;
@@ -107,7 +109,7 @@ export const useFoldStore = create<FoldStore>((set, get) => ({
     set({ engineRunning: false });
   },
 
-  buyGenerator: (tierNumber) => {
+  buyModule: (tierNumber) => {
     const { run, meta } = get();
     const tierIndex = tierNumber - 1;
     const owned = run.modulesOwned[tierIndex] ?? 0;
@@ -116,7 +118,13 @@ export const useFoldStore = create<FoldStore>((set, get) => ({
     if (run.credits < cost) return;
     const modulesOwned = [...run.modulesOwned] as RunSaveState["modulesOwned"];
     modulesOwned[tierIndex] = owned + 1;
-    set({ run: { ...run, credits: run.credits - cost, modulesOwned } });
+    const nextRun = { ...run, credits: run.credits - cost, modulesOwned };
+    set({ run: { ...nextRun, highestPlanetUnlocked: recomputeHighestPlanetUnlocked(nextRun) } });
+  },
+
+  dock: (planetNumber) => {
+    const { run } = get();
+    set({ run: dockAt(run, planetNumber) });
   },
 
   buyUpgrade: (upgradeId) => {

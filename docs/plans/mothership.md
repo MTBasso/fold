@@ -33,7 +33,7 @@ file for the full list. Not re-derived here:
 
 1. Data model & save migration: merged
 2. Exclusive Docked production: not started
-3. Docking (`planets.ts` + store wiring): not started
+3. Docking (`planets.ts` + store wiring): built on `mothership/step-3-docking`
 4. Planet map UI: not started
 5. Pacing-probe adaptation: not started
 
