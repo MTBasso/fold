@@ -73,24 +73,26 @@ export interface CycleAdvanceResult {
  * `elapsedTicks` completes. O(Tiers), not O(elapsedTicks): still a closed-form
  * calculation, not a replay, however large `elapsedTicks` is.
  *
- * Each Tier's owned units share one production cycle (lockstep, not per-unit). A
- * cycle only pays out once it fully completes; a partial cycle carries its progress
- * forward in the returned `cycleProgressTicks` rather than paying a prorated amount.
+ * Production is exclusive to the Docked Tier (spec.md §3): only index
+ * `dockedTierNumber - 1` accrues `elapsedTicks`. Every other Tier's
+ * `cycleProgressTicks` entry is left untouched — frozen, not reset — so
+ * redocking later resumes exactly where that Tier's cycle left off.
  */
 export function advanceCycles(
   modulesOwned: RunSaveState["modulesOwned"],
   cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedTicks: number,
+  dockedTierNumber: number,
 ): CycleAdvanceResult {
   let creditsEarned = 0;
   const nextProgress = [...cycleProgressTicks] as RunSaveState["cycleProgressTicks"];
 
-  for (let i = 0; i < SECTOR_ALPHA_TIERS.length; i++) {
-    const tierConfig = SECTOR_ALPHA_TIERS[i];
-    const owned = modulesOwned[i] ?? 0;
-    if (!tierConfig || owned === 0) continue;
+  const i = dockedTierNumber - 1;
+  const tierConfig = SECTOR_ALPHA_TIERS[i];
+  const owned = modulesOwned[i] ?? 0;
 
+  if (tierConfig && owned > 0) {
     const cycleLength = tierConfig.cycleLengthTicks;
     const progress = (nextProgress[i] ?? 0) + elapsedTicks;
     const completedCycles = Math.floor(progress / cycleLength);

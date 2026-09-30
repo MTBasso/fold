@@ -14,9 +14,11 @@ const TIER1_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
 };
 
 // Tier 2's cycleLengthTicks is 2 — needs two Ticks to complete one cycle.
+// Docked at Tier 2 so it actually produces under exclusive-Docked production (spec §3).
 const TIER2_ONLY_RUN = (): ReturnType<typeof createDefaultRunState> => {
   const run = createDefaultRunState(0);
   run.modulesOwned = [0, 5, 0, 0, 0, 0];
+  run.dockedTierNumber = 2;
   return run;
 };
 
@@ -131,6 +133,20 @@ describe("advanceTicks", () => {
     const { run: result } = advanceTicks(run, [], nowMs);
     expect(result.lastTickAtMs).toBe(run.lastTickAtMs + 2_000);
     expect(result.lastTickAtMs).not.toBe(nowMs);
+  });
+
+  it("only advances the Docked Tier's cycle — every other owned Tier is left untouched (spec §3)", () => {
+    const run = createDefaultRunState(0);
+    run.modulesOwned = [10, 5, 3, 0, 0, 0]; // Tiers 1-3 all owned
+    run.cycleProgressTicks = [0, 1, 2, 0, 0, 0];
+    run.dockedTierNumber = 2; // only Tier 2 should produce or move
+
+    const { run: result, result: tickResult } = advanceTicks(run, [], run.lastTickAtMs + 3 * TICK_MS);
+
+    expect(tickResult.creditsEarned).toBeGreaterThan(0); // Tier 2 paid out
+    expect(result.cycleProgressTicks[0]).toBe(0); // Tier 1: frozen, not reset or advanced
+    expect(result.cycleProgressTicks[2]).toBe(2); // Tier 3: frozen, not reset or advanced
+    expect(result.cycleProgressTicks[1]).not.toBe(1); // Tier 2 (Docked): advanced
   });
 
   it("does not re-pay a cycle that was already covered by offline progress (regression)", () => {

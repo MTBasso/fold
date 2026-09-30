@@ -26,10 +26,11 @@ export function computeOfflineProgress(
   cycleProgressTicks: RunSaveState["cycleProgressTicks"],
   activeEffects: readonly UpgradeEffect[],
   elapsedMs: number,
+  dockedTierNumber: number,
 ): OfflineProgressResult {
   const cappedElapsedMs = Math.max(0, Math.min(elapsedMs, OFFLINE_PROGRESS_CAP_MS));
   const elapsedTicks = Math.floor(cappedElapsedMs / TICK_MS);
-  const { creditsEarned, cycleProgressTicks: nextCycleProgressTicks } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks);
+  const { creditsEarned, cycleProgressTicks: nextCycleProgressTicks } = advanceCycles(modulesOwned, cycleProgressTicks, activeEffects, elapsedTicks, dockedTierNumber);
   return {
     creditsEarned,
     elapsedTicks,
@@ -41,7 +42,7 @@ export function computeOfflineProgress(
 /** Applies offline progress to a loaded Run, per spec §6 — used once, on load. */
 export function applyOfflineProgress(run: RunSaveState, activeEffects: readonly UpgradeEffect[], nowMs: number): { run: RunSaveState; result: OfflineProgressResult } {
   const elapsedMs = Math.max(0, nowMs - run.lastTickAtMs);
-  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs);
+  const result = computeOfflineProgress(run.modulesOwned, run.cycleProgressTicks, activeEffects, elapsedMs, run.dockedTierNumber);
   return {
     run: {
       ...run,
