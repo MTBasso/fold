@@ -6,6 +6,8 @@ the run in exchange for a permanent multiplier.
 
 **Play it: https://mtbasso.github.io/fold/**
 
+![The solar-system map with the Drone module docked at Kessel's Reach](docs/screenshots/map.png)
+
 ## How it plays
 
 - **Modules** produce Credits every tick; higher **Tiers** cost more and produce more.
